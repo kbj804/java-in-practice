@@ -7,4 +7,5 @@ include(
     "step03-transactional-outbox",
     "step04-rabbitmq-inbox",
     "step06-valkey-cache",
+    "step07-valkey-fallback",
 )

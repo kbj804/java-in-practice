@@ -18,6 +18,7 @@
 | [step04-rabbitmq-inbox](step04-rabbitmq-inbox) | RabbitMQ 로 받은 이벤트를 inbox(유니크 키 + 리스 + 스케줄러)로 한 번만 처리 | [Spring 05](../05-rabbitmq-inbox.md) | [같은 메시지가 두 번 와도](../figures/step04-rabbitmq-inbox) |
 | step05 (코드 없음) | 재시도 설계: 리스 부등식 · 호출 타임아웃 · 지수 백오프 · `next_attempt_at` · 펜싱 토큰 · 만료. 구현은 Resilience4j 단계에서 | [Spring 06](../06-retry-lease-fencing.md) | [느린 FCM, 장애, 늦게 돌아온 워커](../figures/step05-retry-lease-fencing) |
 | [step06-valkey-cache](step06-valkey-cache) | 동네 최신 글 목록을 Valkey 에: ID 목록 + 글마다 요약, 이벤트로 지우기, single-flight(`SET NX PX`), 지연 이중 삭제, TTL 지터 | [Spring 07](../07-valkey-cache.md) | [동네 목록 캐시](../figures/step06-valkey-cache) |
+| [step07-valkey-fallback](step07-valkey-fallback) | Valkey 가 아플 때: 써킷브레이커(Resilience4j) → DB 폴백 앞 벌크헤드(동시 7) → pod 힙의 Caffeine, pod 마다 임시 큐로 무효화 브로드캐스트, 재연결 때 비우기 | [Spring 08](../08-valkey-fallback.md) | [Valkey 가 아플 때](../figures/step07-valkey-fallback) |
 
 ## 두 단계 비교하기
 
@@ -26,6 +27,7 @@ diff -r step01-post-api/src step02-connection-pool/src
 diff -r step02-connection-pool/src step03-transactional-outbox/src
 diff -r step03-transactional-outbox/src step04-rabbitmq-inbox/src
 diff -r step04-rabbitmq-inbox/src step06-valkey-cache/src
+diff -r step06-valkey-cache/src step07-valkey-fallback/src
 ```
 
 IntelliJ에서는 두 폴더를 함께 선택하고 ⌘D(Compare Directories).
@@ -42,6 +44,7 @@ docker compose up -d                       # 로컬 Postgres (127.0.0.1:5433), R
 ./gradlew :step03-transactional-outbox:test --tests '*EventDelivery*' -i | grep 실험
 ./gradlew :step04-rabbitmq-inbox:test --tests '*NotificationInbox*' -i | grep 실험
 ./gradlew :step06-valkey-cache:test --tests '*FeedCache*' -i | grep 실험
+./gradlew :step07-valkey-fallback:test --tests '*ValkeyFallback*' -i | grep 실험
 ```
 
 ```bash
@@ -82,6 +85,19 @@ curl localhost:8080/regions/42/feed                                       # 처�
 docker exec spring-lab-valkey valkey-cli zrevrange region:42:latest 0 -1  # 글 ID (와 표시용 0)
 curl -XPATCH localhost:8080/posts/1 -H 'content-type: application/json' -d '{"title":"상추 나눔했어요"}'
 curl localhost:8080/regions/42/feed                                       # 1~2초 뒤 새 제목 (릴레이 1초 주기 → 이벤트가 post:1 을 지움)
+```
+
+step07 에서 Valkey 를 멈추고 피드가 어디서 나오는지 보기:
+
+```bash
+./gradlew :step07-valkey-fallback:bootRun
+curl -XPOST localhost:8080/posts -H 'content-type: application/json' \
+  -d '{"authorId":1,"regionId":42,"content":"나눔합니다","title":"상추 나눔해요"}'
+curl -i localhost:8080/regions/42/feed       # X-Feed-Source: valkey (같은 응답이 Caffeine 에도 들어감)
+docker pause spring-lab-valkey               # 죽지 않고 응답만 멈춤
+for i in $(seq 1 12); do curl -s -o /dev/null -w '%header{x-feed-source} ' localhost:8080/regions/42/feed; done; echo
+                                             # 처음 몇 번은 200ms 기다린 뒤 db, 회로가 열린 뒤에는 기다리지 않고 db
+docker unpause spring-lab-valkey             # 5초 뒤 half-open 에서 3번 시험 → 성공하면 다시 valkey
 ```
 
 ## 그림 다시 만들기
