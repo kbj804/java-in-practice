@@ -19,6 +19,7 @@
 | step05 (코드 없음) | 재시도 설계: 리스 부등식 · 호출 타임아웃 · 지수 백오프 · `next_attempt_at` · 펜싱 토큰 · 만료. 구현은 Resilience4j 단계에서 | [Spring 06](../06-retry-lease-fencing.md) | [느린 FCM, 장애, 늦게 돌아온 워커](../figures/step05-retry-lease-fencing) |
 | [step06-valkey-cache](step06-valkey-cache) | 동네 최신 글 목록을 Valkey 에: ID 목록 + 글마다 요약, 이벤트로 지우기, single-flight(`SET NX PX`), 지연 이중 삭제, TTL 지터 | [Spring 07](../07-valkey-cache.md) | [동네 목록 캐시](../figures/step06-valkey-cache) |
 | [step07-valkey-fallback](step07-valkey-fallback) | Valkey 가 아플 때: 써킷브레이커(Resilience4j) → DB 폴백 앞 벌크헤드(동시 7) → pod 힙의 Caffeine, pod 마다 임시 큐로 무효화 브로드캐스트, 재연결 때 비우기 | [Spring 08](../08-valkey-fallback.md) | [Valkey 가 아플 때](../figures/step07-valkey-fallback) |
+| step08 (코드 없음) | Valkey 가 멈춘 동안 캐시 리스너: 실패를 일시 · 독으로 나누기, requeue 폭주 대신 리스너 멈춤(`stop()`/`start()`), 리스너 전용 써킷브레이커 + 자동 half-open, DLX · DLQ, 회복 직후의 창, 컨슈머 하나로 순서 지키기. 구현은 다음 단계에서 | [Spring 09](../09-valkey-listener-recovery.md) | [Valkey 가 멈춘 동안 캐시 리스너](../figures/step08-valkey-listener-recovery) |
 
 ## 두 단계 비교하기
 

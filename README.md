@@ -25,6 +25,7 @@ Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 
 | Spring | [06. 재시도와 리스: 느린 외부 API, 장애, 늦게 돌아온 워커, 너무 늦은 알림](study/spring/06-retry-lease-fencing.md) |
 | Spring | [07. Valkey 캐시로 동네 목록 읽기: 몰린 요청, 이벤트로 고치기, 늦게 들어온 옛 값, 동시 만료](study/spring/07-valkey-cache.md) |
 | Spring | [08. Valkey 가 아플 때: 써킷브레이커, 벌크헤드, 로컬 캐시, 무효화 브로드캐스트](study/spring/08-valkey-fallback.md) |
+| Spring | [09. 설계: Valkey 가 멈춘 동안 캐시 리스너 — 리스너 멈춤, 써킷브레이커로 다시 켜기, DLQ](study/spring/09-valkey-listener-recovery.md) |
 | Spring 실습 | [단계별 Kotlin + Spring Boot 코드와 그림](study/spring/lab/README.md) |
 
 ### problems
