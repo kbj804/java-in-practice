@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" width="760" height="470" role="img" aria-label="수정 전에는 나이스페이가 조회 시각 기준으로 취소를 반영하고 우리 DB 는 구간 끝까지만 읽어 불일치. 수정 후에는 나이스페이도 구간 끝 기준으로 되돌려 일치.">
+<style>
+svg{--bg:#ffffff;--ink:#1d1d1b;--mute:#6b6a65;--line:#d9d7cf;--nice:#2f6fe4;--db:#1f9d6b;--bad:#d4483b;--gap:#fdf0dc}
+@media (prefers-color-scheme:dark){svg{--bg:#0d1117;--ink:#e6edf3;--mute:#9198a1;--line:#3d444d;--nice:#6c9cff;--db:#3cc28d;--bad:#f07467;--gap:#3b2c17}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;fill:var(--ink)}
+.title{font-size:16px;font-weight:700}.lbl{font-size:14px;font-weight:600}.sub,.gt{font-size:12px;fill:var(--mute)}.gl{font-size:12px;font-weight:600}
+.state{font-size:15px;font-weight:700}.result{font-size:14px;font-weight:600}.good{fill:var(--db)}.bad{fill:var(--bad)}
+.track{stroke:var(--line);stroke-width:2}.seen{stroke-width:6;stroke-linecap:round}.seen.nice{stroke:var(--nice)}.seen.db{stroke:var(--db)}
+.ev{stroke:var(--bg);stroke-width:2}.ev.ok{fill:var(--ink)}
+.cancel circle{fill:var(--bad);stroke:var(--bg);stroke-width:2}.cancel path{stroke:#fff;stroke-width:1.8}
+.missed circle{fill:var(--bg);stroke:var(--mute);stroke-width:1.6;stroke-dasharray:3 2}
+.guide{stroke:var(--mute);stroke-dasharray:4 3}.gap{fill:var(--gap)}.tick{stroke:var(--mute)}.sep{stroke:var(--line)}
+</style>
+<rect width="760" height="470" fill="var(--bg)"/>
+<rect class="gap" x="529.4" y="52" width="75.4" height="354"/><line class="guide" x1="529.4" y1="52" x2="529.4" y2="406"/><text class="gl" x="529.4" y="32" text-anchor="middle">구간 끝</text><text class="gt" x="529.4" y="46" text-anchor="middle">19:58:04</text><line class="guide" x1="604.8" y1="52" x2="604.8" y2="406"/><text class="gl" x="604.8" y="32" text-anchor="middle">조회</text><text class="gt" x="604.8" y="46" text-anchor="middle">20:00:04</text>
+<text class="title" x="16" y="78">수정 전</text><text class="lbl" x="16" y="116">나이스페이 응답</text><text class="sub" x="16" y="132">조회 시각 20:00:04의 상태</text><line class="track" x1="150" y1="112" x2="640" y2="112"/><line class="seen nice" x1="205.3" y1="112" x2="604.8" y2="112"/><circle class="ev ok" cx="205.3" cy="112" r="6"/><g class="cancel"><circle cx="570.3" cy="112" r="6"/><path d="M567.3 109l6 6m0 -6l-6 6"/></g><text class="state bad" x="658" y="117">취소</text><text class="lbl" x="16" y="174">우리 DB 조회</text><text class="sub" x="16" y="190">payment_completed_on ≤ 19:58:04</text><line class="track" x1="150" y1="170" x2="640" y2="170"/><line class="seen db" x1="205.3" y1="170" x2="529.4" y2="170"/><circle class="ev ok" cx="205.3" cy="170" r="6"/><g class="missed"><circle cx="570.3" cy="170" r="6"/></g><text class="state good" x="658" y="175">승인</text><text class="result bad" x="150" y="212">취소 ≠ 승인 → "나이스페이 1건 더 많음" 알림</text>
+<line class="sep" x1="16" y1="234" x2="744" y2="234"/>
+<text class="title" x="16" y="266">수정 후 · 나이스페이 응답을 구간 끝 시점으로 되돌려 비교</text><text class="lbl" x="16" y="304">나이스페이 응답</text><text class="sub" x="16" y="320">구간 끝 19:58:04으로 되돌림</text><line class="track" x1="150" y1="300" x2="640" y2="300"/><line class="seen nice" x1="205.3" y1="300" x2="529.4" y2="300"/><circle class="ev ok" cx="205.3" cy="300" r="6"/><g class="missed"><circle cx="570.3" cy="300" r="6"/></g><text class="state good" x="658" y="305">승인</text><text class="lbl" x="16" y="362">우리 DB 조회</text><text class="sub" x="16" y="378">payment_completed_on ≤ 19:58:04</text><line class="track" x1="150" y1="358" x2="640" y2="358"/><line class="seen db" x1="205.3" y1="358" x2="529.4" y2="358"/><circle class="ev ok" cx="205.3" cy="358" r="6"/><g class="missed"><circle cx="570.3" cy="358" r="6"/></g><text class="state good" x="658" y="363">승인</text><text class="result good" x="150" y="400">승인 = 승인 → 일치 (취소는 다음 실행에서 대사)</text>
+<line class="tick" x1="225.4" y1="406" x2="225.4" y2="412"/><text class="sub" x="225.4" y="426" text-anchor="middle">19:50</text><line class="tick" x1="413.8" y1="406" x2="413.8" y2="412"/><text class="sub" x="413.8" y="426" text-anchor="middle">19:55</text><line class="tick" x1="602.3" y1="406" x2="602.3" y2="412"/><text class="sub" x="602.3" y="426" text-anchor="middle">20:00</text>
+<g transform="translate(16 452)">
+<circle class="ev ok" cx="6" cy="-4" r="6"/><text class="sub" x="18" y="0">승인 19:49:28</text>
+<g class="cancel" transform="translate(130 0)"><circle cx="6" cy="-4" r="6"/><path d="M3 -7l6 6m0 -6l-6 6"/></g><text class="sub" x="148" y="0">취소 19:59:09 (반영됨)</text>
+<g class="missed" transform="translate(300 0)"><circle cx="6" cy="-4" r="6"/></g><text class="sub" x="318" y="0">이 시점 기준으로는 아직 없는 취소</text>
+<rect class="gap" x="560" y="-12" width="14" height="14"/><text class="sub" x="580" y="0">약 2분 경합 창</text></g>
+</svg>
