@@ -36,3 +36,4 @@ Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 
 |---|---|
 | 동시성 | [01. 결제 승인을 두 곳이 동시에 돌릴 때: 조건부 UPDATE 대신 "시간으로 비켜 가기"](problems/01-approval-race-without-lock/README.md) |
 | 배치·대사 | [02. 거래대사가 가끔 "1건 더 많다"고 울리고 다음 실행에선 맞는 이유: 두 쪽이 다른 시점을 읽었다](problems/02-recon-cancel-after-window/README.md) |
+| 결제·정합성 | [03. 포인트가 빠졌는데 주문은 실패: 결과를 모르는 호출을 "불명" 상태로 남기고 나중에 확정하기](problems/03-point-loss-indeterminate/README.md) |
