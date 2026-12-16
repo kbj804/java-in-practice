@@ -3,7 +3,7 @@
 Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 남기는 기록입니다.
 
 - **problems/**: 현업에서 실제로 부딪힌 문제를 Java로 다시 풀어 봅니다. Python에서는 어떻게 풀었는지, Java에서는 무엇이 달라지는지를 함께 적습니다.
-- **study/**: JVM, Spring 같은 기본기를 공부하며 정리한 노트입니다.
+- **study/**: JVM, Spring 같은 기본기를 공부하며 정리한 노트입니다. 다른 회사의 설계 사례처럼 주제가 다른 공부는 `study/etc/`(기타)에 둡니다.
 
 ## 목차
 
@@ -27,6 +27,7 @@ Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 
 | Spring | [08. Valkey 가 아플 때: 써킷브레이커, 벌크헤드, 로컬 캐시, 무효화 브로드캐스트](study/spring/08-valkey-fallback.md) |
 | Spring | [09. 설계: Valkey 가 멈춘 동안 캐시 리스너 — 리스너 멈춤, 써킷브레이커로 다시 켜기, DLQ](study/spring/09-valkey-listener-recovery.md) |
 | Spring 실습 | [단계별 Kotlin + Spring Boot 코드와 그림](study/spring/lab/README.md) |
+| 기타 | [01. 재고 예약을 Redis 에서 MySQL 로: 행을 나눠 경합 줄이기 (Shopify 사례)](study/etc/01-inventory-reservation-mysql.md) |
 
 ### problems
 

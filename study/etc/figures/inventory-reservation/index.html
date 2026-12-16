@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>재고 예약: Redis 에서 MySQL 로</title><style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a65;--line:#d9d7cf;--box:#fbfaf7;
+--run:#2f6fe4;--runbg:#e3ecfd;--hold:#e08a1e;--holdbg:#fdf0dc;--conn:#1f9d6b;--connbg:#e1f5ec;--fail:#d4483b;--failbg:#fbe4e1;--frame:#b9aee0;--framebg:#f6f4fc}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--mute:#9b9a94;--line:#3a3935;--box:#252522;
+--run:#6c9cff;--runbg:#1d2a45;--hold:#f0a443;--holdbg:#3b2c17;--conn:#3cc28d;--connbg:#173328;--fail:#f07467;--failbg:#3d1f1b;--frame:#6e64a8;--framebg:#23212f}}
+:root[data-theme="dark"]{--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--mute:#9b9a94;--line:#3a3935;--box:#252522;
+--run:#6c9cff;--runbg:#1d2a45;--hold:#f0a443;--holdbg:#3b2c17;--conn:#3cc28d;--connbg:#173328;--fail:#f07467;--failbg:#3d1f1b;--frame:#6e64a8;--framebg:#23212f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:20px;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 16px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+.bar button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 12px;cursor:pointer}
+.bar button[aria-pressed="true"]{border-color:var(--ink)}
+.bar input{flex:1;min-width:140px;accent-color:var(--run)}
+.clock{font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 10px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.head b{font-size:16px}.head span{color:var(--mute);font-size:13px}
+.card p{margin:6px 0 8px;font-size:14px}
+svg{display:block;width:100%;height:auto}
+/* 좁은 화면에서는 넓은 그림이 카드 안에서만 옆으로 스크롤된다 */
+.scroll{overflow-x:auto}.scroll svg{min-width:680px}
+svg text{fill:var(--ink);font-family:inherit}
+.t-title{font-size:12px;font-weight:600}.t-mute{fill:var(--mute);font-size:10.5px}.t-tok{font-size:10px;font-weight:700}
+.box{fill:var(--box);stroke:var(--line)}
+.frame{fill:var(--framebg);stroke:var(--frame);stroke-dasharray:4 3}
+.slot{fill:var(--card);stroke:var(--line)}
+.on{stroke-width:1.8}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:14px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;border:1.6px solid}
+.cap{color:var(--mute);font-size:13.5px;margin-top:10px}
+.query{stroke:var(--conn);stroke-width:2;stroke-dasharray:4 4;fill:none;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-8}}
+@media (prefers-reduced-motion:reduce){.query{animation:none}}
+
+[hidden]{display:none!important}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.figs{grid-template-columns:minmax(0,1fr)}}
+.scroll svg{min-width:440px}
+.head em{font-style:normal;font-size:12px;border-radius:6px;padding:2px 8px;margin-right:8px;vertical-align:1px}
+.head em.before{background:var(--failbg);color:var(--fail)}.head em.after{background:var(--connbg);color:var(--conn)}
+.cls{color:var(--mute);font-size:12.5px;margin:2px 0 8px;overflow-wrap:anywhere}
+.scn{display:flex;gap:8px;flex-wrap:wrap}
+.scn button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+.scn button[aria-pressed="true"]{border-color:var(--ink);font-weight:600}
+.scn-lead{font-size:14.5px;margin:10px 0 0}
+.t-val{font-size:12.5px;font-weight:700}.t-note{font-size:12.5px;fill:var(--mute)}
+.chip{fill:var(--card);stroke:var(--line)}
+.chip.k-run{fill:var(--runbg);stroke:var(--run)}.chip.k-ok{fill:var(--connbg);stroke:var(--conn)}.chip.k-hold{fill:var(--holdbg);stroke:var(--hold)}.chip.k-bad{fill:var(--failbg);stroke:var(--fail)}
+.t-val.k-run{fill:var(--run)}.t-val.k-ok{fill:var(--conn)}.t-val.k-hold{fill:var(--hold)}.t-val.k-bad{fill:var(--fail)}.t-val.k-none{fill:var(--mute);font-weight:400}
+.arrow{fill:none;stroke:var(--line);stroke-width:1.4}
+.arrow.k-run{stroke:var(--run);stroke-width:2.2;stroke-dasharray:4 4;animation:flow .6s linear infinite}
+.arrow.k-wait{stroke:var(--hold);stroke-width:2;stroke-dasharray:2 5}
+.arrow.k-bad{stroke:var(--fail);stroke-width:2.4}
+@media (prefers-reduced-motion:reduce){.arrow.k-run{animation:none}}
+.now{min-height:1.6em;font-weight:600;margin:8px 0 4px!important}
+.steps{margin:0 0 8px;padding-left:20px;font-size:13px;color:var(--mute)}
+.steps li.done{color:var(--ink)}.steps li.cur{color:var(--run);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px;visibility:hidden}.stats.show{visibility:visible}
+.stat{border:1px solid var(--line);border-radius:8px;padding:4px 8px}.stat small{display:block;color:var(--mute);font-size:11.5px}.stat b{font-size:14.5px}
+.stat b.k-ok{color:var(--conn)}.stat b.k-bad{color:var(--fail)}
+</style></head>
+<body><main>
+<h1>기타 Fig 1 · 재고 예약을 Redis 에서 MySQL 로 옮긴 이유와 방법</h1>
+<p class="lead">Shopify 가 공개한 사례를 다섯 장면으로 나눴습니다. 왼쪽이 바꾸기 전, 오른쪽이 바꾼 뒤입니다. 장면 2~5 의 왼쪽은 Redis 가 아니라 MySQL 로 옮기며 부딪힌 문제입니다.</p>
+<div class="scn"><button data-scn-btn="atomic">1. 두 시스템 → 한 DB</button><button data-scn-btn="rows">2. 한 행 → 1개당 한 행</button><button data-scn-btn="refill">3. 빈 풀 채우기</button><button data-scn-btn="locks">4. 잠금 2개 → 1개</button><button data-scn-btn="conn">5. 진짜 병목: 커넥션</button></div>
+<p class="scn-lead" data-scn-lead></p>
+<div class="bar"><button data-play>❚❚ 멈춤</button><button data-speed="0.5" aria-pressed="false">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button><input type="range" min="0" step="0.005" value="0" data-time aria-label="시간"><span class="clock" data-clock>0.00초</span></div>
+<div class="figs">
+<section class="card" data-card="atomic-before" data-scene="atomic" hidden>
+<div class="head"><b><em class="before">Redis 시절</em>Redis 예약 + MySQL 원장</b></div>
+<div class="cls">두 저장소라 한 트랜잭션으로 못 묶는다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="Redis 예약 + MySQL 원장: 두 저장소라 한 트랜잭션으로 못 묶는다"><rect class="box" x="8" y="10" width="150" height="208" rx="8"/><text class="t-title" x="20" y="29">결제 서버</text>
+<rect class="box" x="226" y="10" width="306" height="88" rx="8"/><text class="t-title" x="238" y="29">Redis</text>
+<rect class="box" x="226" y="118" width="306" height="100" rx="8"/><text class="t-title" x="238" y="137">MySQL</text>
+<path class="arrow" data-arrow="r" d="M158 54 H226"/>
+<path class="arrow" data-arrow="m" d="M158 168 H226"/>
+<rect class="chip" data-el="step" x="16" y="40" width="134" height="42" rx="6"/><text class="t-mute" x="26" y="56">하는 일</text><text class="t-val" data-val="step" x="26" y="73"></text>
+<rect class="chip" data-el="pay" x="16" y="92" width="134" height="42" rx="6"/><text class="t-mute" x="26" y="108">결제</text><text class="t-val" data-val="pay" x="26" y="125"></text>
+<rect class="chip" data-el="resv" x="238" y="40" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="56">예약</text><text class="t-val" data-val="resv" x="248" y="73"></text>
+<rect class="chip" data-el="ledger" x="238" y="152" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="168">재고 원장</text><text class="t-val" data-val="ledger" x="248" y="185"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>예약: Redis 에 1개를 잡아 둔다</li><li>결제 성공</li><li>MySQL 원장을 먼저 줄인다 (커밋됨)</li><li>Redis 예약을 지우기 직전에 서버가 죽는다</li><li>원장은 줄었는데 예약도 남았다 → 팔 수 있는 1개를 못 판다</li></ol>
+<div class="stats"><div class="stat"><small>원장</small><b class="">9개</b></div><div class="stat"><small>남은 예약</small><b class="">1개</b></div><div class="stat"><small>팔 수 있다고 보는 수</small><b class="k-bad">8개 (실제 9개)</b></div></div>
+</section>
+<section class="card" data-card="atomic-after" data-scene="atomic" hidden>
+<div class="head"><b><em class="after">바꾼 뒤</em>예약도 원장도 MySQL</b></div>
+<div class="cls">한 트랜잭션이라 둘 다 되거나 둘 다 안 된다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="예약도 원장도 MySQL: 한 트랜잭션이라 둘 다 되거나 둘 다 안 된다"><rect class="box" x="8" y="10" width="150" height="208" rx="8"/><text class="t-title" x="20" y="29">결제 서버</text>
+<rect class="box" x="226" y="10" width="306" height="208" rx="8"/><text class="t-title" x="238" y="29">MySQL</text>
+<path class="arrow" data-arrow="m" d="M158 114 H226"/>
+<rect class="chip" data-el="step" x="16" y="40" width="134" height="42" rx="6"/><text class="t-mute" x="26" y="56">하는 일</text><text class="t-val" data-val="step" x="26" y="73"></text>
+<rect class="chip" data-el="pay" x="16" y="92" width="134" height="42" rx="6"/><text class="t-mute" x="26" y="108">결제</text><text class="t-val" data-val="pay" x="26" y="125"></text>
+<rect class="chip" data-el="tx" x="238" y="40" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="56">트랜잭션</text><text class="t-val" data-val="tx" x="248" y="73"></text>
+<rect class="chip" data-el="resv" x="238" y="96" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="112">예약 (reserved_quantities)</text><text class="t-val" data-val="resv" x="248" y="129"></text>
+<rect class="chip" data-el="ledger" x="238" y="152" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="168">재고 원장</text><text class="t-val" data-val="ledger" x="248" y="185"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>예약: MySQL 에 1개를 잡아 둔다</li><li>결제 성공</li><li>한 트랜잭션에서 예약 삭제 + 원장 차감 (커밋 전)</li><li>커밋 직전에 서버가 죽는다 → 둘 다 되돌아간다</li><li>확정을 다시 실행하면 둘이 함께 바뀐다</li></ol>
+<div class="stats"><div class="stat"><small>원장</small><b class="">9개</b></div><div class="stat"><small>남은 예약</small><b class="">0개</b></div><div class="stat"><small>팔 수 있다고 보는 수</small><b class="k-ok">9개 (실제 9개)</b></div></div>
+</section>
+<section class="card" data-card="rows-before" data-scene="rows" hidden>
+<div class="head"><b><em class="before">실패한 시도</em>상품당 한 행, 수량 컬럼</b></div>
+<div class="cls">UPDATE … SET quantity = quantity - n</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="상품당 한 행, 수량 컬럼: UPDATE … SET quantity = quantity - n"><rect class="box" x="226" y="10" width="306" height="201" rx="8"/><text class="t-title" x="238" y="29">MySQL</text>
+<path class="arrow" data-arrow="A" d="M178 31 H226"/>
+<path class="arrow" data-arrow="B" d="M178 84 H226"/>
+<path class="arrow" data-arrow="C" d="M178 137 H226"/>
+<path class="arrow" data-arrow="D" d="M178 190 H226"/>
+<rect class="chip" data-el="A" x="8" y="10" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="26">결제 A · 1개 예약</text><text class="t-val" data-val="A" x="18" y="43"></text>
+<rect class="chip" data-el="B" x="8" y="63" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="79">결제 B · 3개 예약</text><text class="t-val" data-val="B" x="18" y="96"></text>
+<rect class="chip" data-el="C" x="8" y="116" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="132">결제 C · 1개 예약</text><text class="t-val" data-val="C" x="18" y="149"></text>
+<rect class="chip" data-el="D" x="8" y="169" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="185">결제 D · 1개 예약</text><text class="t-val" data-val="D" x="18" y="202"></text>
+<rect class="chip" data-el="row" x="238" y="74" width="282" height="60" rx="6"/><text class="t-mute" x="248" y="99">상품 행 · quantity</text><text class="t-val" data-val="row" x="248" y="116"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>A 가 행을 잠근다. B · C · D 는 줄을 선다</li><li>A 끝, B 차례. C · D 는 계속 기다린다</li><li>B 끝, C 차례. D 는 계속 기다린다</li><li>C 끝, 드디어 D 차례</li><li>모두 끝. 인기 상품일수록 줄이 길어진다</li></ol>
+<div class="stats"><div class="stat"><small>줄을 선 결제</small><b class="k-bad">3건</b></div><div class="stat"><small>D 의 차례</small><b class="">네 번째</b></div><div class="stat"><small>남은 재고</small><b class="">4개</b></div></div>
+</section>
+<section class="card" data-card="rows-after" data-scene="rows" hidden>
+<div class="head"><b><em class="after">바꾼 뒤</em>재고 1개당 한 행</b></div>
+<div class="cls">SELECT … LIMIT n FOR UPDATE SKIP LOCKED</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="재고 1개당 한 행: SELECT … LIMIT n FOR UPDATE SKIP LOCKED"><rect class="box" x="226" y="10" width="306" height="201" rx="8"/><text class="t-title" x="238" y="29">MySQL · 한 칸 = 재고 1개</text>
+<path class="arrow" data-arrow="A" d="M178 31 H226"/>
+<path class="arrow" data-arrow="B" d="M178 84 H226"/>
+<path class="arrow" data-arrow="C" d="M178 137 H226"/>
+<path class="arrow" data-arrow="D" d="M178 190 H226"/>
+<rect class="chip" data-el="A" x="8" y="10" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="26">결제 A · 1개 예약</text><text class="t-val" data-val="A" x="18" y="43"></text>
+<rect class="chip" data-el="B" x="8" y="63" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="79">결제 B · 3개 예약</text><text class="t-val" data-val="B" x="18" y="96"></text>
+<rect class="chip" data-el="C" x="8" y="116" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="132">결제 C · 1개 예약</text><text class="t-val" data-val="C" x="18" y="149"></text>
+<rect class="chip" data-el="D" x="8" y="169" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="185">결제 D · 1개 예약</text><text class="t-val" data-val="D" x="18" y="202"></text>
+<rect class="chip" data-el="u1" x="240" y="50" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u1" x="265" y="87"></text>
+<rect class="chip" data-el="u2" x="297" y="50" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u2" x="322" y="87"></text>
+<rect class="chip" data-el="u3" x="354" y="50" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u3" x="379" y="87"></text>
+<rect class="chip" data-el="u4" x="411" y="50" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u4" x="436" y="87"></text>
+<rect class="chip" data-el="u5" x="468" y="50" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u5" x="493" y="87"></text>
+<rect class="chip" data-el="u6" x="240" y="123" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u6" x="265" y="160"></text>
+<rect class="chip" data-el="u7" x="297" y="123" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u7" x="322" y="160"></text>
+<rect class="chip" data-el="u8" x="354" y="123" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u8" x="379" y="160"></text>
+<rect class="chip" data-el="u9" x="411" y="123" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u9" x="436" y="160"></text>
+<rect class="chip" data-el="u10" x="468" y="123" width="50" height="66" rx="5"/><text class="t-val" text-anchor="middle" data-val="u10" x="493" y="160"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>잠긴 행은 건너뛰고(SKIP LOCKED) 각자 다른 행을 잡는다</li><li>넷이 동시에 끝난다. 잡은 행은 풀에서 지운다</li></ol>
+<div class="stats"><div class="stat"><small>줄을 선 결제</small><b class="k-ok">0건</b></div><div class="stat"><small>D 의 차례</small><b class="">바로</b></div><div class="stat"><small>남은 재고</small><b class="">4개</b></div></div>
+</section>
+<section class="card" data-card="refill-before" data-scene="refill" hidden>
+<div class="head"><b><em class="before">처음 설정</em>REPEATABLE READ (MySQL 기본값)</b></div>
+<div class="cls">빈 범위를 FOR UPDATE 로 읽으면 갭 잠금이 남는다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="REPEATABLE READ (MySQL 기본값): 빈 범위를 FOR UPDATE 로 읽으면 갭 잠금이 남는다"><rect class="box" x="226" y="10" width="306" height="208" rx="8"/><text class="t-title" x="238" y="29">MySQL</text>
+<path class="arrow" data-arrow="A" d="M178 61 H226"/>
+<path class="arrow" data-arrow="B" d="M178 173 H226"/>
+<rect class="chip" data-el="A" x="8" y="40" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="56">결제 A</text><text class="t-val" data-val="A" x="18" y="73"></text>
+<rect class="chip" data-el="B" x="8" y="152" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="168">결제 B</text><text class="t-val" data-val="B" x="18" y="185"></text>
+<rect class="chip" data-el="pool" x="238" y="40" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="56">예약 풀 (최대 1,000행)</text><text class="t-val" data-val="pool" x="248" y="73"></text>
+<rect class="chip" data-el="gap" x="238" y="96" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="112">빈 범위의 갭 잠금</text><text class="t-val" data-val="gap" x="248" y="129"></text>
+<rect class="chip" data-el="lock" x="238" y="152" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="168">채우기 잠금 (한 명만)</text><text class="t-val" data-val="lock" x="248" y="185"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>A 와 B 가 풀을 읽는다 → 0행</li><li>0행인데도 빈 범위에 갭 잠금이 걸린다</li><li>A 가 채우기 잠금을 얻고, B 는 기다린다</li><li>A 의 INSERT 가 B 의 갭 잠금에 막힌다</li><li>A 는 B 를, B 는 A 를 기다린다 → 데드락 위험</li></ol>
+<div class="stats"><div class="stat"><small>풀</small><b class="">0행</b></div><div class="stat"><small>INSERT</small><b class="k-bad">막힘</b></div><div class="stat"><small>A · B</small><b class="k-bad">서로 기다림</b></div></div>
+</section>
+<section class="card" data-card="refill-after" data-scene="refill" hidden>
+<div class="head"><b><em class="after">바꾼 뒤</em>READ COMMITTED</b></div>
+<div class="cls">이 트랜잭션만 격리 수준을 바꿨다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="READ COMMITTED: 이 트랜잭션만 격리 수준을 바꿨다"><rect class="box" x="226" y="10" width="306" height="208" rx="8"/><text class="t-title" x="238" y="29">MySQL</text>
+<path class="arrow" data-arrow="A" d="M178 61 H226"/>
+<path class="arrow" data-arrow="B" d="M178 173 H226"/>
+<rect class="chip" data-el="A" x="8" y="40" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="56">결제 A</text><text class="t-val" data-val="A" x="18" y="73"></text>
+<rect class="chip" data-el="B" x="8" y="152" width="170" height="42" rx="6"/><text class="t-mute" x="18" y="168">결제 B</text><text class="t-val" data-val="B" x="18" y="185"></text>
+<rect class="chip" data-el="pool" x="238" y="40" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="56">예약 풀 (최대 1,000행)</text><text class="t-val" data-val="pool" x="248" y="73"></text>
+<rect class="chip" data-el="gap" x="238" y="96" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="112">빈 범위의 갭 잠금</text><text class="t-val" data-val="gap" x="248" y="129"></text>
+<rect class="chip" data-el="lock" x="238" y="152" width="282" height="42" rx="6"/><text class="t-mute" x="248" y="168">채우기 잠금 (한 명만)</text><text class="t-val" data-val="lock" x="248" y="185"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>A 와 B 가 풀을 읽는다 → 0행</li><li>빈 범위에 갭 잠금이 남지 않는다</li><li>A 가 채우기 잠금을 얻고, B 는 기다린다</li><li>A 가 원장을 보고 풀을 1,000행으로 채운다</li><li>A 와 B 가 1행씩 예약한다. 조금 늦었을 뿐 품절이 아니다</li></ol>
+<div class="stats"><div class="stat"><small>풀</small><b class="">998행</b></div><div class="stat"><small>INSERT</small><b class="k-ok">한 명만 실행</b></div><div class="stat"><small>A · B</small><b class="k-ok">둘 다 예약</b></div></div>
+</section>
+<section class="card" data-card="locks-before" data-scene="locks" hidden>
+<div class="head"><b><em class="before">첫 시제품</em>자동 증가 id 가 기본키</b></div>
+<div class="cls">PRIMARY KEY (id) + 상품으로 찾는 보조 인덱스</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="자동 증가 id 가 기본키: PRIMARY KEY (id) + 상품으로 찾는 보조 인덱스"><rect class="box" x="8" y="10" width="524" height="94" rx="8"/><text class="t-title" x="20" y="29">보조 인덱스 (상품으로 찾기)</text>
+<rect class="box" x="8" y="124" width="524" height="94" rx="8"/><text class="t-title" x="20" y="143">클러스터드 인덱스 (실제 행)</text>
+<path class="arrow" data-arrow="a1" d="M102 104 V124"/>
+<path class="arrow" data-arrow="a2" d="M270 104 V124"/>
+<path class="arrow" data-arrow="a3" d="M438 104 V124"/>
+<rect class="chip" data-el="s1" x="24" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="s1" x="102" y="70"></text>
+<rect class="chip" data-el="s2" x="192" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="s2" x="270" y="70"></text>
+<rect class="chip" data-el="s3" x="360" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="s3" x="438" y="70"></text>
+<rect class="chip" data-el="c1" x="24" y="156" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c1" x="102" y="184"></text>
+<rect class="chip" data-el="c2" x="192" y="156" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c2" x="270" y="184"></text>
+<rect class="chip" data-el="c3" x="360" y="156" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c3" x="438" y="184"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>WHERE 조건에 맞는 행을 보조 인덱스에서 찾는다</li><li>보조 인덱스에 잠금 3개</li><li>실제 행에도 잠금 3개</li></ol>
+<div class="stats"><div class="stat"><small>예약</small><b class="">3개</b></div><div class="stat"><small>행 잠금</small><b class="k-bad">6개</b></div><div class="stat"><small>재고 1개당</small><b class="">2개</b></div></div>
+</section>
+<section class="card" data-card="locks-after" data-scene="locks" hidden>
+<div class="head"><b><em class="after">바꾼 뒤</em>조건 컬럼을 담은 복합 기본키</b></div>
+<div class="cls">PRIMARY KEY (shop_id, inventory_item_id, inventory_group_id, id)</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="조건 컬럼을 담은 복합 기본키: PRIMARY KEY (shop_id, inventory_item_id, inventory_group_id, id)"><rect class="box" x="8" y="10" width="524" height="94" rx="8"/><text class="t-title" x="20" y="29">클러스터드 인덱스 (찾기 = 실제 행)</text>
+<rect class="chip" data-el="c1" x="24" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c1" x="102" y="70"></text>
+<rect class="chip" data-el="c2" x="192" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c2" x="270" y="70"></text>
+<rect class="chip" data-el="c3" x="360" y="42" width="156" height="48" rx="5"/><text class="t-val" text-anchor="middle" data-val="c3" x="438" y="70"></text>
+<text class="t-note" x="24" y="160">보조 인덱스를 거치지 않는다</text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>WHERE 조건에 맞는 행을 기본키에서 바로 찾는다</li><li>실제 행에 잠금 3개</li><li>더 잠글 곳이 없다</li></ol>
+<div class="stats"><div class="stat"><small>예약</small><b class="">3개</b></div><div class="stat"><small>행 잠금</small><b class="k-ok">3개</b></div><div class="stat"><small>재고 1개당</small><b class="">1개</b></div></div>
+</section>
+<section class="card" data-card="conn-before" data-scene="conn" hidden>
+<div class="head"><b><em class="before">정리 전</em>처리량이 막혔을 때</b></div>
+<div class="cls">결제 경로의 다른 코드가 커넥션을 오래 쥔다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="처리량이 막혔을 때: 결제 경로의 다른 코드가 커넥션을 오래 쥔다"><rect class="box" x="8" y="10" width="524" height="82" rx="8"/><text class="t-title" x="20" y="29">커넥션 풀 (예시 10개)</text>
+<rect class="box" x="8" y="104" width="254" height="114" rx="8"/><text class="t-title" x="20" y="123">줄 선 예약</text>
+<rect class="box" x="278" y="104" width="254" height="114" rx="8"/><text class="t-title" x="290" y="123">보이는 지표</text>
+<rect class="chip" data-el="cpu" x="290" y="130" width="230" height="38" rx="6"/><text class="t-mute" x="300" y="144">CPU</text><text class="t-val" data-val="cpu" x="300" y="161"></text>
+<rect class="chip" data-el="who" x="290" y="174" width="230" height="38" rx="6"/><text class="t-mute" x="300" y="188">누가 커넥션을 쥐었나</text><text class="t-val" data-val="who" x="300" y="205"></text>
+<rect class="chip" data-el="p1" x="20" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p1" x="42" y="64"></text>
+<rect class="chip" data-el="p2" x="71" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p2" x="93" y="64"></text>
+<rect class="chip" data-el="p3" x="122" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p3" x="144" y="64"></text>
+<rect class="chip" data-el="p4" x="173" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p4" x="195" y="64"></text>
+<rect class="chip" data-el="p5" x="224" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p5" x="246" y="64"></text>
+<rect class="chip" data-el="p6" x="275" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p6" x="297" y="64"></text>
+<rect class="chip" data-el="p7" x="326" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p7" x="348" y="64"></text>
+<rect class="chip" data-el="p8" x="377" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p8" x="399" y="64"></text>
+<rect class="chip" data-el="p9" x="428" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p9" x="450" y="64"></text>
+<rect class="chip" data-el="p10" x="479" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p10" x="501" y="64"></text>
+<rect class="chip" data-el="w1" x="20" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w1" x="45" y="169"></text>
+<rect class="chip" data-el="w2" x="78" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w2" x="103" y="169"></text>
+<rect class="chip" data-el="w3" x="136" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w3" x="161" y="169"></text>
+<rect class="chip" data-el="w4" x="194" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w4" x="219" y="169"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>다른 결제 코드가 커넥션 8개를 오래 쥐고 있다</li><li>예약 6건이 온다. 2건만 들어가고 4건은 줄을 선다</li><li>CPU 와 쿼리 속도만 보면 문제가 없어 보인다</li><li>SQL 마다 업무 이름표를 달아 쥔 시간을 잰다</li></ol>
+<div class="stats"><div class="stat"><small>바로 들어간 예약</small><b class="">2건</b></div><div class="stat"><small>줄 선 예약</small><b class="k-bad">4건</b></div><div class="stat"><small>범인</small><b class="">오래 쥔 커넥션</b></div></div>
+</section>
+<section class="card" data-card="conn-after" data-scene="conn" hidden>
+<div class="head"><b><em class="after">정리 후</em>목표 처리량에 닿은 뒤</b></div>
+<div class="cls">주 DB 의 읽기 50% · 트랜잭션 33% 를 없앴다</div>
+<div class="scroll"><svg viewBox="0 0 540 228" role="img" aria-label="목표 처리량에 닿은 뒤: 주 DB 의 읽기 50% · 트랜잭션 33% 를 없앴다"><rect class="box" x="8" y="10" width="524" height="82" rx="8"/><text class="t-title" x="20" y="29">커넥션 풀 (예시 10개)</text>
+<rect class="box" x="8" y="104" width="254" height="114" rx="8"/><text class="t-title" x="20" y="123">줄 선 예약</text>
+<rect class="box" x="278" y="104" width="254" height="114" rx="8"/><text class="t-title" x="290" y="123">보이는 지표</text>
+<rect class="chip" data-el="cpu" x="290" y="130" width="230" height="38" rx="6"/><text class="t-mute" x="300" y="144">CPU (원문의 플래시 세일)</text><text class="t-val" data-val="cpu" x="300" y="161"></text>
+<rect class="chip" data-el="who" x="290" y="174" width="230" height="38" rx="6"/><text class="t-mute" x="300" y="188">누가 커넥션을 쥐었나</text><text class="t-val" data-val="who" x="300" y="205"></text>
+<rect class="chip" data-el="p1" x="20" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p1" x="42" y="64"></text>
+<rect class="chip" data-el="p2" x="71" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p2" x="93" y="64"></text>
+<rect class="chip" data-el="p3" x="122" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p3" x="144" y="64"></text>
+<rect class="chip" data-el="p4" x="173" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p4" x="195" y="64"></text>
+<rect class="chip" data-el="p5" x="224" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p5" x="246" y="64"></text>
+<rect class="chip" data-el="p6" x="275" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p6" x="297" y="64"></text>
+<rect class="chip" data-el="p7" x="326" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p7" x="348" y="64"></text>
+<rect class="chip" data-el="p8" x="377" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p8" x="399" y="64"></text>
+<rect class="chip" data-el="p9" x="428" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p9" x="450" y="64"></text>
+<rect class="chip" data-el="p10" x="479" y="40" width="44" height="40" rx="5"/><text class="t-val" text-anchor="middle" data-val="p10" x="501" y="64"></text>
+<rect class="chip" data-el="w1" x="20" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w1" x="45" y="169"></text>
+<rect class="chip" data-el="w2" x="78" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w2" x="103" y="169"></text>
+<rect class="chip" data-el="w3" x="136" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w3" x="161" y="169"></text>
+<rect class="chip" data-el="w4" x="194" y="140" width="50" height="50" rx="5"/><text class="t-val" text-anchor="middle" data-val="w4" x="219" y="169"></text></svg></div>
+<p class="now" data-now></p>
+<ol class="steps"><li>다른 코드는 필요한 만큼만 쥔다 (예시 4개)</li><li>예약 6건이 모두 바로 들어간다</li><li>예약은 짧게 쓰고 돌려준다</li><li>CPU 도 여유가 있다</li></ol>
+<div class="stats"><div class="stat"><small>바로 들어간 예약</small><b class="">6건</b></div><div class="stat"><small>줄 선 예약</small><b class="k-ok">0건</b></div><div class="stat"><small>범인</small><b class="">없음</b></div></div>
+</section>
+</div>
+<ul class="legend">
+<li><i style="background:var(--runbg);border-color:var(--run);border-radius:3px"></i>지금 일하는 중 · 잠금</li>
+<li><i style="background:var(--connbg);border-color:var(--conn);border-radius:3px"></i>정상 · 끝남</li>
+<li><i style="background:var(--holdbg);border-color:var(--hold);border-radius:3px"></i>잡아 둠 · 대기</li>
+<li><i style="background:var(--failbg);border-color:var(--fail);border-radius:3px"></i>문제 · 막힘</li>
+</ul>
+<p class="cap">재고 10개, 커넥션 10개, 결제 A~D 는 설명용 예시입니다. 풀 상한 1,000행, 읽기 50% · 트랜잭션 33% 감소, CPU 50% · 16% 아래는 원문의 숫자입니다. 장면 3 왼쪽의 "서로 기다림" 순서는 원문의 설명(갭 잠금이 INSERT 를 막고 데드락이 날 수 있다)을 풀어 그린 것입니다. 스페이스로 재생/멈춤, ← →로 한 단계씩 옮깁니다. 원문: <a href="https://shopify.engineering/scaling-inventory-reservations" style="color:var(--run)">Shopify Engineering</a></p>
+<script>
+const D = {"sec":3,"leads":{"atomic":"결제가 끝나면 원장을 줄이고 예약을 지워야 합니다. 그 사이에 서버가 죽으면 어떻게 될까요? (재고 10개, 1개 구매)","rows":"인기 상품 하나(재고 10개)에 결제 넷이 동시에 들어옵니다. A 1개, B 3개, C 1개, D 1개를 예약합니다.","refill":"재고 5만 개를 모두 행으로 만들 수는 없어, 상품 · 위치마다 최대 1,000행만 두고 원장에서 채웁니다. 풀이 비었을 때 A 와 B 가 동시에 오면?","locks":"재고 3개를 예약할 때 InnoDB 가 거는 행 잠금을 셉니다. 기본키를 어떻게 잡느냐에 따라 두 배 차이가 납니다.","conn":"쿼리도 빠르고 CPU 도 남는데 처리량이 막혔습니다. 커넥션 10개를 나눠 쓰고, 예약 6건이 한꺼번에 들어옵니다."},"cards":{"atomic-before":{"states":[{"step":["예약","run"],"pay":["아직","none"],"resv":["1개 잡아 둠","hold"],"ledger":["10개","ok"]},{"step":["결제 확인","run"],"pay":["성공","ok"],"resv":["1개 잡아 둠","hold"],"ledger":["10개","ok"]},{"step":["원장 차감","run"],"pay":["성공","ok"],"resv":["1개 잡아 둠","hold"],"ledger":["9개 · 커밋됨","ok"]},{"step":["죽음 ×","bad"],"pay":["성공","ok"],"resv":["1개 잡아 둠","hold"],"ledger":["9개 · 커밋됨","ok"]},{"step":["죽음 ×","bad"],"pay":["성공","ok"],"resv":["1개 · 안 지워짐","bad"],"ledger":["9개 · 커밋됨","ok"]}],"titles":["예약: Redis 에 1개를 잡아 둔다","결제 성공","MySQL 원장을 먼저 줄인다 (커밋됨)","Redis 예약을 지우기 직전에 서버가 죽는다","원장은 줄었는데 예약도 남았다 → 팔 수 있는 1개를 못 판다"],"on":[{"r":"run"},{},{"m":"run"},{"r":"bad"},{}]},"atomic-after":{"states":[{"step":["예약","run"],"pay":["아직","none"],"tx":["커밋됨","ok"],"resv":["1개 잡아 둠","hold"],"ledger":["10개","ok"]},{"step":["결제 확인","run"],"pay":["성공","ok"],"tx":["없음","none"],"resv":["1개 잡아 둠","hold"],"ledger":["10개","ok"]},{"step":["확정 중","run"],"pay":["성공","ok"],"tx":["열림 · 커밋 전","run"],"resv":["0개 · 커밋 전","run"],"ledger":["9개 · 커밋 전","run"]},{"step":["죽음 ×","bad"],"pay":["성공","ok"],"tx":["롤백","bad"],"resv":["1개 잡아 둠","hold"],"ledger":["10개","ok"]},{"step":["다시 확정","run"],"pay":["성공","ok"],"tx":["커밋됨","ok"],"resv":["0개","ok"],"ledger":["9개","ok"]}],"titles":["예약: MySQL 에 1개를 잡아 둔다","결제 성공","한 트랜잭션에서 예약 삭제 + 원장 차감 (커밋 전)","커밋 직전에 서버가 죽는다 → 둘 다 되돌아간다","확정을 다시 실행하면 둘이 함께 바뀐다"],"on":[{"m":"run"},{},{"m":"run"},{"m":"bad"},{"m":"run"}]},"rows-before":{"states":[{"row":["10 · A 가 잠금","run"],"A":["잠금 쥠","run"],"B":["기다림","hold"],"C":["기다림","hold"],"D":["기다림","hold"]},{"row":["9 · B 가 잠금","run"],"A":["끝 ✓","ok"],"B":["잠금 쥠","run"],"C":["기다림","hold"],"D":["기다림","hold"]},{"row":["6 · C 가 잠금","run"],"A":["끝 ✓","ok"],"B":["끝 ✓","ok"],"C":["잠금 쥠","run"],"D":["기다림","hold"]},{"row":["5 · D 가 잠금","run"],"A":["끝 ✓","ok"],"B":["끝 ✓","ok"],"C":["끝 ✓","ok"],"D":["잠금 쥠","run"]},{"row":["4","ok"],"A":["끝 ✓","ok"],"B":["끝 ✓","ok"],"C":["끝 ✓","ok"],"D":["끝 ✓","ok"]}],"titles":["A 가 행을 잠근다. B · C · D 는 줄을 선다","A 끝, B 차례. C · D 는 계속 기다린다","B 끝, C 차례. D 는 계속 기다린다","C 끝, 드디어 D 차례","모두 끝. 인기 상품일수록 줄이 길어진다"],"on":[{"A":"run","B":"wait","C":"wait","D":"wait"},{"B":"run","C":"wait","D":"wait"},{"C":"run","D":"wait"},{"D":"run"},{}]},"rows-after":{"states":[{"u1":["A","run"],"u2":["B","run"],"u3":["B","run"],"u4":["B","run"],"u5":["C","run"],"u6":["D","run"],"u7":["#7","ok"],"u8":["#8","ok"],"u9":["#9","ok"],"u10":["#10","ok"],"A":["#1 잠금","run"],"B":["#2 · #3 · #4 잠금","run"],"C":["#5 잠금","run"],"D":["#6 잠금","run"]},{"u1":["–","none"],"u2":["–","none"],"u3":["–","none"],"u4":["–","none"],"u5":["–","none"],"u6":["–","none"],"u7":["#7","ok"],"u8":["#8","ok"],"u9":["#9","ok"],"u10":["#10","ok"],"A":["끝 ✓","ok"],"B":["끝 ✓","ok"],"C":["끝 ✓","ok"],"D":["끝 ✓","ok"]}],"titles":["잠긴 행은 건너뛰고(SKIP LOCKED) 각자 다른 행을 잡는다","넷이 동시에 끝난다. 잡은 행은 풀에서 지운다"],"on":[{"A":"run","B":"run","C":"run","D":"run"},{}]},"refill-before":{"states":[{"A":["읽음 · 0행","run"],"B":["읽음 · 0행","run"],"pool":["0행","hold"],"gap":["없음","none"],"lock":["없음","none"]},{"A":["읽음 · 0행","run"],"B":["읽음 · 0행","run"],"pool":["0행","hold"],"gap":["A 와 B 둘 다 쥠","bad"],"lock":["없음","none"]},{"A":["채우기 담당","run"],"B":["A 를 기다림","hold"],"pool":["0행","hold"],"gap":["A 와 B 둘 다 쥠","bad"],"lock":["A 가 쥠","run"]},{"A":["INSERT 막힘 ×","bad"],"B":["A 를 기다림","hold"],"pool":["0행","hold"],"gap":["A 와 B 둘 다 쥠","bad"],"lock":["A 가 쥠","run"]},{"A":["B 를 기다림","bad"],"B":["A 를 기다림","bad"],"pool":["0행","hold"],"gap":["A 와 B 둘 다 쥠","bad"],"lock":["A 가 쥠","run"]}],"titles":["A 와 B 가 풀을 읽는다 → 0행","0행인데도 빈 범위에 갭 잠금이 걸린다","A 가 채우기 잠금을 얻고, B 는 기다린다","A 의 INSERT 가 B 의 갭 잠금에 막힌다","A 는 B 를, B 는 A 를 기다린다 → 데드락 위험"],"on":[{"A":"run","B":"run"},{},{"A":"run","B":"wait"},{"A":"bad","B":"wait"},{"A":"bad","B":"bad"}]},"refill-after":{"states":[{"A":["읽음 · 0행","run"],"B":["읽음 · 0행","run"],"pool":["0행","hold"],"gap":["없음","none"],"lock":["없음","none"]},{"A":["읽음 · 0행","run"],"B":["읽음 · 0행","run"],"pool":["0행","hold"],"gap":["없음","ok"],"lock":["없음","none"]},{"A":["채우기 담당","run"],"B":["A 를 기다림","hold"],"pool":["0행","hold"],"gap":["없음","ok"],"lock":["A 가 쥠","run"]},{"A":["INSERT 성공","ok"],"B":["A 를 기다림","hold"],"pool":["1,000행","ok"],"gap":["없음","ok"],"lock":["A 가 쥠","run"]},{"A":["예약 ✓","ok"],"B":["예약 ✓","ok"],"pool":["998행","ok"],"gap":["없음","ok"],"lock":["풀림","none"]}],"titles":["A 와 B 가 풀을 읽는다 → 0행","빈 범위에 갭 잠금이 남지 않는다","A 가 채우기 잠금을 얻고, B 는 기다린다","A 가 원장을 보고 풀을 1,000행으로 채운다","A 와 B 가 1행씩 예약한다. 조금 늦었을 뿐 품절이 아니다"],"on":[{"A":"run","B":"run"},{},{"A":"run","B":"wait"},{"A":"run","B":"wait"},{"A":"run","B":"run"}]},"locks-before":{"states":[{"s1":["찾음","hold"],"s2":["찾음","hold"],"s3":["찾음","hold"],"c1":["열림","none"],"c2":["열림","none"],"c3":["열림","none"]},{"s1":["잠금","run"],"s2":["잠금","run"],"s3":["잠금","run"],"c1":["열림","none"],"c2":["열림","none"],"c3":["열림","none"]},{"s1":["잠금","run"],"s2":["잠금","run"],"s3":["잠금","run"],"c1":["잠금","run"],"c2":["잠금","run"],"c3":["잠금","run"]}],"titles":["WHERE 조건에 맞는 행을 보조 인덱스에서 찾는다","보조 인덱스에 잠금 3개","실제 행에도 잠금 3개"],"on":[{},{},{"a1":"run","a2":"run","a3":"run"}]},"locks-after":{"states":[{"c1":["찾음","hold"],"c2":["찾음","hold"],"c3":["찾음","hold"]},{"c1":["잠금","run"],"c2":["잠금","run"],"c3":["잠금","run"]},{"c1":["잠금","run"],"c2":["잠금","run"],"c3":["잠금","run"]}],"titles":["WHERE 조건에 맞는 행을 기본키에서 바로 찾는다","실제 행에 잠금 3개","더 잠글 곳이 없다"],"on":[{},{},{}]},"conn-before":{"states":[{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["다른","hold"],"p6":["다른","hold"],"p7":["다른","hold"],"p8":["다른","hold"],"p9":["빔","none"],"p10":["빔","none"],"w1":["–","none"],"w2":["–","none"],"w3":["–","none"],"w4":["–","none"],"cpu":["여유","ok"],"who":["모름","none"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["다른","hold"],"p6":["다른","hold"],"p7":["다른","hold"],"p8":["다른","hold"],"p9":["예약","run"],"p10":["예약","run"],"w1":["예약","bad"],"w2":["예약","bad"],"w3":["예약","bad"],"w4":["예약","bad"],"cpu":["여유","ok"],"who":["모름","none"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["다른","hold"],"p6":["다른","hold"],"p7":["다른","hold"],"p8":["다른","hold"],"p9":["예약","run"],"p10":["예약","run"],"w1":["예약","bad"],"w2":["예약","bad"],"w3":["예약","bad"],"w4":["예약","bad"],"cpu":["여유 · 쿼리도 빠름","ok"],"who":["모름","none"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["다른","hold"],"p6":["다른","hold"],"p7":["다른","hold"],"p8":["다른","hold"],"p9":["예약","run"],"p10":["예약","run"],"w1":["예약","bad"],"w2":["예약","bad"],"w3":["예약","bad"],"w4":["예약","bad"],"cpu":["여유 · 쿼리도 빠름","ok"],"who":["다른 결제 코드가 오래 쥠","bad"]}],"titles":["다른 결제 코드가 커넥션 8개를 오래 쥐고 있다","예약 6건이 온다. 2건만 들어가고 4건은 줄을 선다","CPU 와 쿼리 속도만 보면 문제가 없어 보인다","SQL 마다 업무 이름표를 달아 쥔 시간을 잰다"],"on":[{},{},{},{}]},"conn-after":{"states":[{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["빔","none"],"p6":["빔","none"],"p7":["빔","none"],"p8":["빔","none"],"p9":["빔","none"],"p10":["빔","none"],"w1":["–","none"],"w2":["–","none"],"w3":["–","none"],"w4":["–","none"],"cpu":["–","none"],"who":["업무별로 보임","ok"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["예약","run"],"p6":["예약","run"],"p7":["예약","run"],"p8":["예약","run"],"p9":["예약","run"],"p10":["예약","run"],"w1":["–","none"],"w2":["–","none"],"w3":["–","none"],"w4":["–","none"],"cpu":["–","none"],"who":["업무별로 보임","ok"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["빔","none"],"p6":["빔","none"],"p7":["빔","none"],"p8":["빔","none"],"p9":["빔","none"],"p10":["빔","none"],"w1":["–","none"],"w2":["–","none"],"w3":["–","none"],"w4":["–","none"],"cpu":["–","none"],"who":["업무별로 보임","ok"]},{"p1":["다른","hold"],"p2":["다른","hold"],"p3":["다른","hold"],"p4":["다른","hold"],"p5":["빔","none"],"p6":["빔","none"],"p7":["빔","none"],"p8":["빔","none"],"p9":["빔","none"],"p10":["빔","none"],"w1":["–","none"],"w2":["–","none"],"w3":["–","none"],"w4":["–","none"],"cpu":["라이터 50% · 리더 16% 아래","ok"],"who":["업무별로 보임","ok"]}],"titles":["다른 코드는 필요한 만큼만 쥔다 (예시 4개)","예약 6건이 모두 바로 들어간다","예약은 짧게 쓰고 돌려준다","CPU 도 여유가 있다"],"on":[{},{},{},{}]}}};
+const params = new URLSearchParams(location.search);
+let scn = D.leads[params.get("s")] ? params.get("s") : "atomic";
+const buttons = [...document.querySelectorAll("[data-scn-btn]")];
+const cards = [...document.querySelectorAll("[data-card]")].map((root) => {
+  const C = D.cards[root.dataset.card], items = [...root.querySelectorAll(".steps li")];
+  const map = (name) => Object.fromEntries([...root.querySelectorAll("[data-" + name + "]")].map((e) => [e.dataset[name], e]));
+  const els = map("el"), vals = map("val"), arrows = map("arrow"), now = root.querySelector("[data-now]"), stats = root.querySelector(".stats");
+  return { root, C, draw(t) {
+    const n = C.titles.length, k = Math.min(n - 1, Math.floor(t / D.sec + 1e-6)), s = C.states[k];
+    for (const id in els) { const v = s[id] || ["", "none"]; els[id].setAttribute("class", "chip k-" + v[1]); vals[id].textContent = v[0]; vals[id].setAttribute("class", "t-val k-" + v[1]); }
+    for (const id in arrows) arrows[id].setAttribute("class", "arrow" + (C.on[k][id] ? " k-" + C.on[k][id] : ""));
+    now.textContent = (k + 1) + ". " + C.titles[k];
+    items.forEach((li, i) => li.className = i < k ? "done" : i === k ? "cur" : "");
+    stats.classList.toggle("show", k === n - 1);
+  } };
+});
+window.draw = (t) => cards.forEach((c) => { if (!c.root.hidden) c.draw(t); });
+function show() {
+  cards.forEach((c) => c.root.hidden = c.root.dataset.scene !== scn);
+  buttons.forEach((b) => b.setAttribute("aria-pressed", b.dataset.scnBtn === scn));
+  document.querySelector("[data-scn-lead]").textContent = D.leads[scn];
+}
+buttons.forEach((b) => b.addEventListener("click", () => {
+  scn = b.dataset.scnBtn; show();
+  const slider = document.querySelector("[data-time]"); slider.value = 0; slider.dispatchEvent(new Event("input"));
+  document.querySelector("[data-play]").click();
+}));
+show();
+// ?check: 모든 장면 · 모든 단계에서 글자가 상자 밖으로 나가거나 겹치면 알린다.
+if (params.has("check")) {
+  let problems = 0; const keep = scn;
+  for (const key of Object.keys(D.leads)) {
+    scn = key; show();
+    for (const c of cards.filter((c) => !c.root.hidden)) for (let k = 0; k < c.C.titles.length; k++) {
+      c.draw(k * D.sec + 0.01);
+      const rects = [...c.root.querySelectorAll("svg rect")].map((r) => r.getBBox());
+      const texts = [...c.root.querySelectorAll("svg text")].filter((t) => t.textContent).map((t) => ({ s: t.textContent, note: t.classList.contains("t-note"), b: t.getBBox() }));
+      const bad = (why, s) => { problems++; console.error(why, c.root.dataset.card, k + 1, s); };
+      texts.forEach(({ s, b, note }, i) => {
+        const own = rects.filter((r) => b.x + 1 >= r.x && b.x + 1 <= r.x + r.width && b.y + b.height / 2 >= r.y && b.y + b.height / 2 <= r.y + r.height).sort((p, q) => p.width * p.height - q.width * q.height)[0];
+        if (!note && (!own || b.x + b.width > own.x + own.width - 2)) bad("넘침", s);
+        texts.slice(i + 1).forEach((o) => { if (b.x < o.b.x + o.b.width && o.b.x < b.x + b.width && b.y < o.b.y + o.b.height - 2 && o.b.y < b.y + b.height - 2) bad("겹침", s + " / " + o.s); });
+      });
+    }
+  }
+  scn = keep; show();
+  document.documentElement.dataset.problems = problems;
+  console.warn("check done, problems: " + problems);
+}
+
+(() => {
+const SECONDS = 15;
+const slider = document.querySelector("[data-time]"), clock = document.querySelector("[data-clock]"), play = document.querySelector("[data-play]");
+const speeds = [...document.querySelectorAll("[data-speed]")];
+let t = 0, playing = true, speed = 1, last = null, hold = 0;
+const params = new URLSearchParams(location.search);
+if (params.has("t")) { t = Number(params.get("t")); playing = false; }
+if (matchMedia("(prefers-reduced-motion: reduce)").matches && !params.has("t")) { t = 14.8; playing = false; }
+function render() { window.draw(t); slider.value = t; clock.textContent = t.toFixed(2) + "초"; play.textContent = playing ? "❚❚ 멈춤" : "▶ 재생"; }
+function frame(now) {
+  if (last !== null && playing && !document.hidden) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    if (t >= SECONDS) { hold += dt; if (hold > 1.5) { t = 0; hold = 0; } }
+    else t = Math.min(SECONDS, t + dt * speed);
+    render();
+  }
+  last = now; requestAnimationFrame(frame);
+}
+slider.max = SECONDS;
+slider.addEventListener("input", () => { t = Number(slider.value); playing = false; render(); });
+play.addEventListener("click", () => { if (t >= SECONDS) t = 0; playing = !playing; render(); });
+speeds.forEach((b) => b.addEventListener("click", () => { speed = Number(b.dataset.speed); speeds.forEach((x) => x.setAttribute("aria-pressed", x === b)); playing = true; render(); }));
+document.addEventListener("keydown", (e) => {
+  if (e.key === " ") { e.preventDefault(); play.click(); }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { t = Math.max(0, Math.min(SECONDS, t + (e.key === "ArrowRight" ? 3 : -3))); playing = false; render(); }
+});
+render(); requestAnimationFrame(frame);
+})();
+</script>
+</main></body></html>
