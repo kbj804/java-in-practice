@@ -27,6 +27,7 @@ Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 
 | Spring | [08. Valkey 가 아플 때: 써킷브레이커, 벌크헤드, 로컬 캐시, 무효화 브로드캐스트](study/spring/08-valkey-fallback.md) |
 | Spring | [09. 설계: Valkey 가 멈춘 동안 캐시 리스너 — 리스너 멈춤, 써킷브레이커로 다시 켜기, DLQ](study/spring/09-valkey-listener-recovery.md) |
 | Spring 실습 | [단계별 Kotlin + Spring Boot 코드와 그림](study/spring/lab/README.md) |
+| AI 에이전트 | [01. LLM 에이전트는 어떻게 도나: 실행 루프, 도구, 대화 기억, 멈춤](study/ai-agent/01-llm-agent-loop.md) |
 | 기타 | [01. 재고 예약을 Redis 에서 MySQL 로: 행을 나눠 경합 줄이기 (Shopify 사례)](study/etc/01-inventory-reservation-mysql.md) |
 
 ### problems
