@@ -33,13 +33,9 @@ class StatisticsRepository {
                 ON DUPLICATE KEY UPDATE
                     impression_count = GREATEST(campaign_statistics_hourly.impression_count, new.impression_count),
                     click_count = GREATEST(campaign_statistics_hourly.click_count, new.click_count)
-                """, rows, 500, (ps, row) -> {
-            ps.setInt(1, row.campaignId());
-            ps.setInt(2, row.appId());
-            ps.setObject(3, row.count().dataAt());
-            ps.setLong(4, row.count().impressions());
-            ps.setLong(5, row.count().clicks());
-        });
+                """, rows.stream().map(row -> new Object[] {
+            row.campaignId(), row.appId(), row.count().dataAt(), row.count().impressions(), row.count().clicks()
+        }).toList());
     }
 
     List<HourlyCount> campaignCountsBefore(int campaignId, LocalDate date) {

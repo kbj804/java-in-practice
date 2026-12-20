@@ -5,6 +5,7 @@ import java.util.UUID;
 import kr.aloui.adevents.AdEventsProperties;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.RedisSystemException;
+import org.springframework.data.redis.connection.RedisStreamCommands.TrimOptions;
 import org.springframework.data.redis.connection.RedisStreamCommands.XAddOptions;
 import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
@@ -50,6 +51,7 @@ public class Outbox {
     }
 
     /** 아직 아무도 읽지 않은 메시지. 여러 서버가 읽어도 겹치지 않는다. */
+    @SuppressWarnings("unchecked") // StreamOffset 을 가변 인자로 넘길 때 나는 경고
     List<MapRecord<String, String, String>> readNew() {
         return stream.read(
                 Consumer.from(GROUP, consumer),
@@ -85,7 +87,7 @@ public class Outbox {
     }
 
     private void bury(MapRecord<String, String, String> message) {
-        stream.add(DEAD, message.getValue(), XAddOptions.maxlen(DEAD_MAX_LENGTH).approximateTrimming(true));
+        stream.add(DEAD, message.getValue(), XAddOptions.trim(TrimOptions.maxLen(DEAD_MAX_LENGTH).approximate()));
         complete(message.getId());
     }
 }

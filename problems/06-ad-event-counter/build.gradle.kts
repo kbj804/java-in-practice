@@ -35,7 +35,7 @@ dependencies {
 }
 
 tasks.withType<JavaCompile> {
-    options.compilerArgs.add("-parameters")
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:deprecation,unchecked"))
 }
 
 tasks.withType<Test> {
