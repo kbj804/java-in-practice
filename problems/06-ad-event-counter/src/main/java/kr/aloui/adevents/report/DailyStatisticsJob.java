@@ -33,10 +33,10 @@ class DailyStatisticsJob {
     }
 
     private void store(LocalDate date) {
-        for (int campaignId : counter.campaignIds(date)) {
+        for (int adId : counter.adIds(date)) {
             var rows = new ArrayList<StatisticsRepository.Row>();
-            counter.countsByApp(campaignId, date).forEach((appId, counts) ->
-                    counts.forEach(count -> rows.add(new StatisticsRepository.Row(campaignId, appId, count))));
+            counter.countsByApp(adId, date).forEach((placementId, counts) ->
+                    counts.forEach(count -> rows.add(new StatisticsRepository.Row(adId, placementId, count))));
             statistics.upsert(rows);
         }
     }

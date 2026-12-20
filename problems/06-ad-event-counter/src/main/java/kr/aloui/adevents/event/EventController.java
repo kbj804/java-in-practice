@@ -20,22 +20,22 @@ class EventController {
 
     @GetMapping("/events/impression")
     Map<String, String> impression(
-            @RequestParam("app_id") @Positive int appId,
-            @RequestParam("campaign_id") @Positive int campaignId,
-            @RequestParam("user_id") UUID userId,
+            @RequestParam("placement_id") @Positive int placementId,
+            @RequestParam("ad_id") @Positive int adId,
+            @RequestParam("device_id") UUID deviceId,
             @RequestParam(name = "event_id", required = false) UUID eventId,
-            @RequestParam(required = false) String tracker) {
-        return collect(new AdEvent(EventType.IMPRESSION, appId, campaignId, userId, eventId, tracker));
+            @RequestParam(required = false) String partner) {
+        return collect(new AdEvent(EventType.IMPRESSION, placementId, adId, deviceId, eventId, partner));
     }
 
     @GetMapping("/events/click")
     Map<String, String> click(
-            @RequestParam("app_id") @Positive int appId,
-            @RequestParam("campaign_id") @Positive int campaignId,
-            @RequestParam("user_id") UUID userId,
+            @RequestParam("placement_id") @Positive int placementId,
+            @RequestParam("ad_id") @Positive int adId,
+            @RequestParam("device_id") UUID deviceId,
             @RequestParam(name = "event_id", required = false) UUID eventId,
-            @RequestParam(required = false) String tracker) {
-        return collect(new AdEvent(EventType.CLICK, appId, campaignId, userId, eventId, tracker));
+            @RequestParam(required = false) String partner) {
+        return collect(new AdEvent(EventType.CLICK, placementId, adId, deviceId, eventId, partner));
     }
 
     /** 이미 집계한 이벤트에도 성공을 돌려준다. 실패로 답하면 클라이언트가 계속 재시도한다. */

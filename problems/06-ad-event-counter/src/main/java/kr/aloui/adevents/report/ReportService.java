@@ -22,21 +22,21 @@ class ReportService {
         this.clock = clock;
     }
 
-    List<HourlyCount> campaign(int campaignId) {
+    List<HourlyCount> ad(int adId) {
         var today = LocalDate.now(clock);
         var yesterday = today.minusDays(1);
-        var result = new ArrayList<>(statistics.campaignCountsBefore(campaignId, yesterday));
-        result.addAll(counter.campaignCounts(campaignId, yesterday));
-        result.addAll(counter.campaignCounts(campaignId, today));
+        var result = new ArrayList<>(statistics.adCountsBefore(adId, yesterday));
+        result.addAll(counter.adCounts(adId, yesterday));
+        result.addAll(counter.adCounts(adId, today));
         return result;
     }
 
-    List<HourlyCount> app(int appId) {
+    List<HourlyCount> placement(int placementId) {
         var today = LocalDate.now(clock);
         var yesterday = today.minusDays(1);
-        var result = new ArrayList<>(statistics.appCountsBefore(appId, yesterday));
-        result.addAll(counter.appCounts(appId, yesterday));
-        result.addAll(counter.appCounts(appId, today));
+        var result = new ArrayList<>(statistics.placementCountsBefore(placementId, yesterday));
+        result.addAll(counter.placementCounts(placementId, yesterday));
+        result.addAll(counter.placementCounts(placementId, today));
         return result;
     }
 }

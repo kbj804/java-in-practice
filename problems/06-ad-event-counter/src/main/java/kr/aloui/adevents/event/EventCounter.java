@@ -50,17 +50,17 @@ public class EventCounter {
 
         var keys = List.of(
                 "dedup:" + type + ":" + event.eventId(),
-                campaignKey(event.campaignId(), date),
-                appKey(event.appId(), date),
-                campaignsKey(date),
+                adKey(event.adId(), date),
+                placementKey(event.placementId(), date),
+                adsKey(date),
                 Outbox.STREAM,
                 Outbox.DROPPED);
         var counted = redis.execute(
                 RECORD_EVENT,
                 keys,
-                event.appId() + ":" + type + ":" + now.getHour(),
+                event.placementId() + ":" + type + ":" + now.getHour(),
                 type + ":" + now.getHour(),
-                String.valueOf(event.campaignId()),
+                String.valueOf(event.adId()),
                 String.valueOf(properties.dedupTtl().toSeconds()),
                 String.valueOf(Duration.between(now, expiresAt).toSeconds()),
                 event.eventId() != null ? "1" : "0",
@@ -69,34 +69,34 @@ public class EventCounter {
         return counted == 1;
     }
 
-    public Collection<HourlyCount> campaignCounts(int campaignId, LocalDate date) {
+    public Collection<HourlyCount> adCounts(int adId, LocalDate date) {
         var byHour = new TreeMap<Integer, HourlyCount>();
-        countsByApp(campaignId, date).values().forEach(
+        countsByApp(adId, date).values().forEach(
                 counts -> counts.forEach(c -> byHour.merge(c.hourAt().getHour(), c, HourlyCount::plus)));
         return byHour.values();
     }
 
-    /** 일 배치가 (캠페인, 앱, 시간) 단위로 저장할 때 쓴다. */
-    public Map<Integer, Collection<HourlyCount>> countsByApp(int campaignId, LocalDate date) {
+    /** 일 배치가 (광고, 지면, 시간) 단위로 저장할 때 쓴다. */
+    public Map<Integer, Collection<HourlyCount>> countsByApp(int adId, LocalDate date) {
         var byApp = new HashMap<Integer, Map<Integer, HourlyCount>>();
-        entries(campaignKey(campaignId, date)).forEach((field, count) -> {
-            var parts = field.split(":"); // app_id, event_type, hour
+        entries(adKey(adId, date)).forEach((field, count) -> {
+            var parts = field.split(":"); // placement_id, event_type, hour
             add(byApp.computeIfAbsent(Integer.valueOf(parts[0]), k -> new TreeMap<>()), date, parts[1], parts[2], count);
         });
         return byApp.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().values()));
     }
 
-    public Collection<HourlyCount> appCounts(int appId, LocalDate date) {
+    public Collection<HourlyCount> placementCounts(int placementId, LocalDate date) {
         var byHour = new TreeMap<Integer, HourlyCount>();
-        entries(appKey(appId, date)).forEach((field, count) -> {
+        entries(placementKey(placementId, date)).forEach((field, count) -> {
             var parts = field.split(":"); // event_type, hour
             add(byHour, date, parts[0], parts[1], count);
         });
         return byHour.values();
     }
 
-    public Set<Integer> campaignIds(LocalDate date) {
-        return redis.opsForSet().members(campaignsKey(date)).stream().map(Integer::valueOf).collect(Collectors.toSet());
+    public Set<Integer> adIds(LocalDate date) {
+        return redis.opsForSet().members(adsKey(date)).stream().map(Integer::valueOf).collect(Collectors.toSet());
     }
 
     private static void add(Map<Integer, HourlyCount> byHour, LocalDate date, String type, String hour, String count) {
@@ -108,15 +108,15 @@ public class EventCounter {
         return redis.<String, String>opsForHash().entries(key);
     }
 
-    private static String campaignKey(int campaignId, LocalDate date) {
-        return "stats:campaign:" + campaignId + ":date:" + date;
+    private static String adKey(int adId, LocalDate date) {
+        return "hourly:ad:" + adId + ":" + date;
     }
 
-    private static String appKey(int appId, LocalDate date) {
-        return "stats:app:" + appId + ":date:" + date;
+    private static String placementKey(int placementId, LocalDate date) {
+        return "hourly:placement:" + placementId + ":" + date;
     }
 
-    private static String campaignsKey(LocalDate date) {
-        return "stats:campaigns:date:" + date;
+    private static String adsKey(LocalDate date) {
+        return "hourly:ads:" + date;
     }
 }

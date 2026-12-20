@@ -21,7 +21,7 @@ import kr.aloui.adevents.event.EventType;
 import kr.aloui.adevents.outbox.Outbox;
 import kr.aloui.adevents.outbox.OutboxMessage;
 import kr.aloui.adevents.outbox.OutboxRelay;
-import kr.aloui.adevents.outbox.TrackerClient;
+import kr.aloui.adevents.outbox.PartnerClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,8 +72,8 @@ class AdEventsTest {
 
         @Bean
         @Primary
-        FakeTracker fakeTracker() {
-            return new FakeTracker();
+        FakePartner fakePartner() {
+            return new FakePartner();
         }
     }
 
@@ -100,7 +100,7 @@ class AdEventsTest {
         }
     }
 
-    static class FakeTracker implements TrackerClient {
+    static class FakePartner implements PartnerClient {
         final Queue<OutboxMessage> received = new ConcurrentLinkedQueue<>();
         volatile boolean down;
 
@@ -119,15 +119,15 @@ class AdEventsTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired MovableClock clock;
-    @Autowired FakeTracker tracker;
+    @Autowired FakePartner partner;
     @Autowired ScheduledTaskHolder scheduledTasks;
 
     @BeforeEach
     void reset() {
         redis.getConnectionFactory().getConnection().serverCommands().flushAll();
         jdbc.update("DELETE FROM hourly_ad_stats");
-        tracker.received.clear();
-        tracker.down = false;
+        partner.received.clear();
+        partner.down = false;
         clock.set("2026-03-10T14:30:00");
     }
 
@@ -145,26 +145,26 @@ class AdEventsTest {
         }
 
         assertThat(counted).hasValue(1);
-        mvc.perform(get("/reports/campaigns/10"))
+        mvc.perform(get("/reports/ads/10"))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].clicks").value(1));
     }
 
     @Test
-    void 동시에_쌓아도_캠페인과_앱_합계가_보낸_수와_같다() throws Exception {
+    void 동시에_쌓아도_광고과_앱_합계가_보낸_수와_같다() throws Exception {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             IntStream.range(0, 1000).forEach(i -> executor.execute(
                     () -> events.collect(event(EventType.IMPRESSION, 1 + i % 2, 10, UUID.randomUUID(), null))));
         }
 
-        mvc.perform(get("/reports/campaigns/10"))
+        mvc.perform(get("/reports/ads/10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].campaign_id").value(10))
+                .andExpect(jsonPath("$[0].ad_id").value(10))
                 .andExpect(jsonPath("$[0].hour_at").value("2026-03-10T14:00:00+09:00"))
                 .andExpect(jsonPath("$[0].impressions").value(1000))
                 .andExpect(jsonPath("$[0].clicks").value(0));
-        mvc.perform(get("/reports/apps/1"))
-                .andExpect(jsonPath("$[0].app_id").value(1))
+        mvc.perform(get("/reports/placements/1"))
+                .andExpect(jsonPath("$[0].placement_id").value(1))
                 .andExpect(jsonPath("$[0].impressions").value(500));
     }
 
@@ -174,7 +174,7 @@ class AdEventsTest {
 
         long expected = 7 * 24 * 3600 + 9 * 3600 + 1800; // 3월 10일 14:30 → 3월 18일 00:00
         for (var key : new String[] {
-            "stats:campaign:10:date:2026-03-10", "stats:app:1:date:2026-03-10", "stats:campaigns:date:2026-03-10"
+            "hourly:ad:10:2026-03-10", "hourly:placement:1:2026-03-10", "hourly:ads:2026-03-10"
         }) {
             assertThat(redis.getExpire(key)).as(key).isBetween(expected - 10, expected);
         }
@@ -186,11 +186,11 @@ class AdEventsTest {
 
         assertThat(redis.opsForStream().size(Outbox.STREAM)).isEqualTo(5);
         assertThat(redis.opsForValue().get(Outbox.DROPPED)).isEqualTo("3");
-        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].clicks").value(8));
+        mvc.perform(get("/reports/ads/10")).andExpect(jsonPath("$[0].clicks").value(8));
     }
 
     @Test
-    void 측정_서비스가_받지_않는_이벤트는_outbox_에_넣지_않는다() {
+    void 파트너가_받지_않는_이벤트는_outbox_에_넣지_않는다() {
         events.collect(event(EventType.IMPRESSION, 1, 10, UUID.randomUUID(), "beta"));
 
         assertThat(redis.hasKey(Outbox.STREAM)).isFalse();
@@ -201,15 +201,15 @@ class AdEventsTest {
         var eventId = UUID.randomUUID();
         events.collect(event(EventType.CLICK, 1, 10, eventId, "alpha"));
 
-        tracker.down = true;
+        partner.down = true;
         relay.relay();
         assertThat(redis.opsForStream().size(Outbox.STREAM)).isEqualTo(1);
 
-        tracker.down = false;
+        partner.down = false;
         Thread.sleep(20); // retry-after(1ms) 보다 길게
         relay.relay();
 
-        assertThat(tracker.received).extracting(OutboxMessage::eventId).containsExactly(eventId);
+        assertThat(partner.received).extracting(OutboxMessage::eventId).containsExactly(eventId);
         assertThat(redis.opsForStream().size(Outbox.STREAM)).isZero();
     }
 
@@ -217,7 +217,7 @@ class AdEventsTest {
     void 계속_실패하는_이벤트는_따로_옮겨_재시도를_멈춘다() throws Exception {
         events.collect(event(EventType.CLICK, 1, 10, UUID.randomUUID(), "alpha"));
 
-        tracker.down = true;
+        partner.down = true;
         for (int i = 0; i < 4; i++) {
             relay.relay();
             Thread.sleep(20);
@@ -241,7 +241,7 @@ class AdEventsTest {
         runDailyJob();
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM hourly_ad_stats", Integer.class)).isEqualTo(3);
-        mvc.perform(get("/reports/campaigns/10"))
+        mvc.perform(get("/reports/ads/10"))
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].hour_at").value("2026-03-09T23:00:00+09:00")) // MySQL
                 .andExpect(jsonPath("$[0].clicks").value(1))
@@ -250,22 +250,22 @@ class AdEventsTest {
                 .andExpect(jsonPath("$[1].impressions").value(1))
                 .andExpect(jsonPath("$[2].hour_at").value("2026-03-11T00:00:00+09:00"))
                 .andExpect(jsonPath("$[2].clicks").value(1));
-        mvc.perform(get("/reports/apps/1")).andExpect(jsonPath("$", hasSize(3)));
+        mvc.perform(get("/reports/placements/1")).andExpect(jsonPath("$", hasSize(3)));
     }
 
     @Test
     void 수집_API_는_잘못된_요청을_400_으로_거절한다() throws Exception {
-        var ok = "/events/click?app_id=1&campaign_id=10&user_id=" + UUID.randomUUID();
+        var ok = "/events/click?placement_id=1&ad_id=10&device_id=" + UUID.randomUUID();
         mvc.perform(get(ok)).andExpect(status().isOk()).andExpect(jsonPath("$.result").value("success"));
 
-        mvc.perform(get("/events/click?app_id=1&campaign_id=10")).andExpect(status().isBadRequest());
-        mvc.perform(get("/events/click?app_id=a&campaign_id=10&user_id=" + UUID.randomUUID()))
+        mvc.perform(get("/events/click?placement_id=1&ad_id=10")).andExpect(status().isBadRequest());
+        mvc.perform(get("/events/click?placement_id=a&ad_id=10&device_id=" + UUID.randomUUID()))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/events/click?app_id=0&campaign_id=10&user_id=" + UUID.randomUUID()))
+        mvc.perform(get("/events/click?placement_id=0&ad_id=10&device_id=" + UUID.randomUUID()))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get(ok + "&tracker=unknown")).andExpect(status().isBadRequest());
+        mvc.perform(get(ok + "&partner=unknown")).andExpect(status().isBadRequest());
 
-        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].clicks").value(1));
+        mvc.perform(get("/reports/ads/10")).andExpect(jsonPath("$[0].clicks").value(1));
     }
 
     private void runDailyJob() {
@@ -275,7 +275,7 @@ class AdEventsTest {
                 .getTask().getRunnable().run();
     }
 
-    private static AdEvent event(EventType type, int appId, int campaignId, UUID eventId, String tracker) {
-        return new AdEvent(type, appId, campaignId, UUID.randomUUID(), eventId, tracker);
+    private static AdEvent event(EventType type, int placementId, int adId, UUID eventId, String partner) {
+        return new AdEvent(type, placementId, adId, UUID.randomUUID(), eventId, partner);
     }
 }

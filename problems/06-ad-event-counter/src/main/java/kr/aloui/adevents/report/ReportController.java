@@ -13,14 +13,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ReportController {
 
-    record CampaignReport(
-            @JsonProperty("campaign_id") int campaignId,
+    record AdReport(
+            @JsonProperty("ad_id") int adId,
             @JsonProperty("hour_at") OffsetDateTime hourAt,
             @JsonProperty("impressions") long impressions,
             @JsonProperty("clicks") long clicks) {}
 
-    record AppReport(
-            @JsonProperty("app_id") int appId,
+    record PlacementReport(
+            @JsonProperty("placement_id") int placementId,
             @JsonProperty("hour_at") OffsetDateTime hourAt,
             @JsonProperty("impressions") long impressions,
             @JsonProperty("clicks") long clicks) {}
@@ -33,17 +33,17 @@ class ReportController {
         this.clock = clock;
     }
 
-    @GetMapping("/reports/campaigns/{campaignId}")
-    List<CampaignReport> campaign(@PathVariable @Positive int campaignId) {
-        return service.campaign(campaignId).stream()
-                .map(c -> new CampaignReport(campaignId, hourAt(c), c.impressions(), c.clicks()))
+    @GetMapping("/reports/ads/{adId}")
+    List<AdReport> ad(@PathVariable @Positive int adId) {
+        return service.ad(adId).stream()
+                .map(c -> new AdReport(adId, hourAt(c), c.impressions(), c.clicks()))
                 .toList();
     }
 
-    @GetMapping("/reports/apps/{appId}")
-    List<AppReport> app(@PathVariable @Positive int appId) {
-        return service.app(appId).stream()
-                .map(c -> new AppReport(appId, hourAt(c), c.impressions(), c.clicks()))
+    @GetMapping("/reports/placements/{placementId}")
+    List<PlacementReport> placement(@PathVariable @Positive int placementId) {
+        return service.placement(placementId).stream()
+                .map(c -> new PlacementReport(placementId, hourAt(c), c.impressions(), c.clicks()))
                 .toList();
     }
 

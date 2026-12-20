@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class StatisticsRepository {
 
-    record Row(int campaignId, int appId, HourlyCount count) {}
+    record Row(int adId, int placementId, HourlyCount count) {}
 
     private final JdbcClient jdbc;
     private final JdbcTemplate jdbcTemplate;
@@ -28,22 +28,22 @@ class StatisticsRepository {
      */
     void upsert(List<Row> rows) {
         jdbcTemplate.batchUpdate("""
-                INSERT INTO hourly_ad_stats (campaign_id, app_id, hour_at, impressions, clicks)
+                INSERT INTO hourly_ad_stats (ad_id, placement_id, hour_at, impressions, clicks)
                 VALUES (?, ?, ?, ?, ?) AS new
                 ON DUPLICATE KEY UPDATE
                     impressions = GREATEST(hourly_ad_stats.impressions, new.impressions),
                     clicks = GREATEST(hourly_ad_stats.clicks, new.clicks)
                 """, rows.stream().map(row -> new Object[] {
-            row.campaignId(), row.appId(), row.count().hourAt(), row.count().impressions(), row.count().clicks()
+            row.adId(), row.placementId(), row.count().hourAt(), row.count().impressions(), row.count().clicks()
         }).toList());
     }
 
-    List<HourlyCount> campaignCountsBefore(int campaignId, LocalDate date) {
-        return countsBefore("campaign_id", campaignId, date);
+    List<HourlyCount> adCountsBefore(int adId, LocalDate date) {
+        return countsBefore("ad_id", adId, date);
     }
 
-    List<HourlyCount> appCountsBefore(int appId, LocalDate date) {
-        return countsBefore("app_id", appId, date);
+    List<HourlyCount> placementCountsBefore(int placementId, LocalDate date) {
+        return countsBefore("placement_id", placementId, date);
     }
 
     /** column 에는 위 두 메서드의 상수만 들어온다. */

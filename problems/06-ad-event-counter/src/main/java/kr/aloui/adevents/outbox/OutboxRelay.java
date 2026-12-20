@@ -15,10 +15,10 @@ public class OutboxRelay {
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
 
     private final Outbox outbox;
-    private final TrackerClient client;
+    private final PartnerClient client;
     private final JsonMapper json;
 
-    OutboxRelay(Outbox outbox, TrackerClient client, JsonMapper json) {
+    OutboxRelay(Outbox outbox, PartnerClient client, JsonMapper json) {
         this.outbox = outbox;
         this.client = client;
         this.json = json;

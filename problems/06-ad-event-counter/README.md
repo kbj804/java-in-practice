@@ -2,8 +2,8 @@
 
 ## 상황
 
-광고 노출과 클릭을 HTTP로 받아 시간별로 집계하고, 같은 이벤트를 외부 측정 서비스로도 보내는 서버를 가정합니다.
-캠페인별, 앱별 시간 합계를 조회할 수 있어야 하고, 서버는 여러 대입니다.
+광고 노출과 클릭을 HTTP로 받아 시간별로 집계하고, 같은 이벤트를 외부 파트너로도 보내는 서버를 가정합니다.
+광고별, 지면별 시간 합계를 조회할 수 있어야 하고, 서버는 여러 대입니다.
 
 단순하게 만들면 세 군데서 숫자가 틀어집니다.
 
@@ -19,9 +19,9 @@
 
 | 키 | 종류 | 필드 또는 값 |
 |---|---|---|
-| `stats:campaign:{campaign_id}:date:{date}` | Hash | `{app_id}:{event_type}:{hour}` |
-| `stats:app:{app_id}:date:{date}` | Hash | `{event_type}:{hour}` |
-| `stats:campaigns:date:{date}` | Set | `{campaign_id}` |
+| `hourly:ad:{ad_id}:{date}` | Hash | `{placement_id}:{event_type}:{hour}` |
+| `hourly:placement:{placement_id}:{date}` | Hash | `{event_type}:{hour}` |
+| `hourly:ads:{date}` | Set | `{ad_id}` |
 | `dedup:{event_type}:{event_id}` | String | 중복 확인용 |
 | `outbox:events` | Stream | 외부로 보낼 이벤트 |
 | `outbox:dropped` | String | 상한을 넘어 전송을 포기한 건수 |
@@ -58,7 +58,7 @@ Java 21, Spring Boot 4.2, Redis, MySQL을 씁니다. Lua 스크립트는 언어�
 | 확인한 것 | 결과 |
 |---|---|
 | 같은 `event_id`를 동시에 200번 | 1건만 집계 |
-| 서로 다른 이벤트 1,000건을 동시에 | 캠페인 합계 1,000, 앱 합계 500 |
+| 서로 다른 이벤트 1,000건을 동시에 | 광고 합계 1,000, 지면 합계 500 |
 | outbox 상한 5건에 8건 | 5건 저장, 3건은 포기로 기록, 집계는 8건 |
 | 전송 실패 뒤 복구 | 남아 있다가 전송되고 outbox에서 지워진다 |
 | 계속 실패하는 이벤트 | `outbox:dead`로 옮기고 재시도를 멈춘다 |
@@ -71,8 +71,8 @@ Java 21, Spring Boot 4.2, Redis, MySQL을 씁니다. Lua 스크립트는 언어�
 ```bash
 docker compose up -d
 ./gradlew bootRun
-curl "localhost:8080/events/click?app_id=1&campaign_id=10&user_id=$(uuidgen)&event_id=$(uuidgen)"
-curl localhost:8080/reports/campaigns/10
+curl "localhost:8080/events/click?placement_id=1&ad_id=10&device_id=$(uuidgen)&event_id=$(uuidgen)"
+curl localhost:8080/reports/ads/10
 ```
 
 ## 남은 한계

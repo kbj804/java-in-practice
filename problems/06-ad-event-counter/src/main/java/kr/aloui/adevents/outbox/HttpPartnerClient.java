@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
-class HttpTrackerClient implements TrackerClient {
+class HttpPartnerClient implements PartnerClient {
 
     private final RestClient http;
     private final AdEventsProperties properties;
 
-    HttpTrackerClient(AdEventsProperties properties) {
+    HttpPartnerClient(AdEventsProperties properties) {
         var factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
         factory.setReadTimeout(Duration.ofSeconds(2));
@@ -28,12 +28,12 @@ class HttpTrackerClient implements TrackerClient {
 
     @Override
     public void send(OutboxMessage message) {
-        var tracker = properties.trackers().get(message.tracker());
-        if (tracker == null) {
-            throw new IllegalStateException("설정에 없는 tracker: " + message.tracker());
+        var partner = properties.partners().get(message.partner());
+        if (partner == null) {
+            throw new IllegalStateException("설정에 없는 partner: " + message.partner());
         }
         http.post()
-                .uri(tracker.url())
+                .uri(partner.url())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(message)
                 .retrieve() // 4xx, 5xx 면 예외

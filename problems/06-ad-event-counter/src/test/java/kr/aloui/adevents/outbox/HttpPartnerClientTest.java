@@ -17,10 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClientException;
 
-class HttpTrackerClientTest {
+class HttpPartnerClientTest {
 
     private HttpServer server;
-    private HttpTrackerClient client;
+    private HttpPartnerClient client;
     private volatile int status = 200;
     private volatile String body;
     private volatile String contentLength;
@@ -36,8 +36,8 @@ class HttpTrackerClientTest {
         });
         server.start();
         var url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/alpha");
-        client = new HttpTrackerClient(new AdEventsProperties(
-                null, null, Map.of("alpha", new AdEventsProperties.Tracker(url, Set.of(EventType.CLICK)))));
+        client = new HttpPartnerClient(new AdEventsProperties(
+                null, null, Map.of("alpha", new AdEventsProperties.Partner(url, Set.of(EventType.CLICK)))));
     }
 
     @AfterEach
@@ -51,7 +51,7 @@ class HttpTrackerClientTest {
 
         client.send(message);
 
-        assertThat(body).contains("\"eventId\":\"" + message.eventId() + "\"", "\"campaignId\":10");
+        assertThat(body).contains("\"eventId\":\"" + message.eventId() + "\"", "\"adId\":10");
         // chunked 로 보내면 본문을 읽지 못하는 서버가 있다
         assertThat(contentLength).isEqualTo(String.valueOf(body.length()));
     }
