@@ -125,7 +125,7 @@ class AdEventsTest {
     @BeforeEach
     void reset() {
         redis.getConnectionFactory().getConnection().serverCommands().flushAll();
-        jdbc.update("DELETE FROM campaign_statistics_hourly");
+        jdbc.update("DELETE FROM hourly_ad_stats");
         tracker.received.clear();
         tracker.down = false;
         clock.set("2026-03-10T14:30:00");
@@ -147,7 +147,7 @@ class AdEventsTest {
         assertThat(counted).hasValue(1);
         mvc.perform(get("/reports/campaigns/10"))
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].click_count").value(1));
+                .andExpect(jsonPath("$[0].clicks").value(1));
     }
 
     @Test
@@ -160,12 +160,12 @@ class AdEventsTest {
         mvc.perform(get("/reports/campaigns/10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].campaign_id").value(10))
-                .andExpect(jsonPath("$[0].data_at").value("2026-03-10T14:00:00+09:00"))
-                .andExpect(jsonPath("$[0].impression_count").value(1000))
-                .andExpect(jsonPath("$[0].click_count").value(0));
+                .andExpect(jsonPath("$[0].hour_at").value("2026-03-10T14:00:00+09:00"))
+                .andExpect(jsonPath("$[0].impressions").value(1000))
+                .andExpect(jsonPath("$[0].clicks").value(0));
         mvc.perform(get("/reports/apps/1"))
                 .andExpect(jsonPath("$[0].app_id").value(1))
-                .andExpect(jsonPath("$[0].impression_count").value(500));
+                .andExpect(jsonPath("$[0].impressions").value(500));
     }
 
     @Test
@@ -186,7 +186,7 @@ class AdEventsTest {
 
         assertThat(redis.opsForStream().size(Outbox.STREAM)).isEqualTo(5);
         assertThat(redis.opsForValue().get(Outbox.DROPPED)).isEqualTo("3");
-        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].click_count").value(8));
+        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].clicks").value(8));
     }
 
     @Test
@@ -240,16 +240,16 @@ class AdEventsTest {
         runDailyJob();
         runDailyJob();
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM campaign_statistics_hourly", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM hourly_ad_stats", Integer.class)).isEqualTo(3);
         mvc.perform(get("/reports/campaigns/10"))
                 .andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[0].data_at").value("2026-03-09T23:00:00+09:00")) // MySQL
-                .andExpect(jsonPath("$[0].click_count").value(1))
-                .andExpect(jsonPath("$[1].data_at").value("2026-03-10T00:00:00+09:00")) // Redis
-                .andExpect(jsonPath("$[1].click_count").value(1))
-                .andExpect(jsonPath("$[1].impression_count").value(1))
-                .andExpect(jsonPath("$[2].data_at").value("2026-03-11T00:00:00+09:00"))
-                .andExpect(jsonPath("$[2].click_count").value(1));
+                .andExpect(jsonPath("$[0].hour_at").value("2026-03-09T23:00:00+09:00")) // MySQL
+                .andExpect(jsonPath("$[0].clicks").value(1))
+                .andExpect(jsonPath("$[1].hour_at").value("2026-03-10T00:00:00+09:00")) // Redis
+                .andExpect(jsonPath("$[1].clicks").value(1))
+                .andExpect(jsonPath("$[1].impressions").value(1))
+                .andExpect(jsonPath("$[2].hour_at").value("2026-03-11T00:00:00+09:00"))
+                .andExpect(jsonPath("$[2].clicks").value(1));
         mvc.perform(get("/reports/apps/1")).andExpect(jsonPath("$", hasSize(3)));
     }
 
@@ -263,9 +263,9 @@ class AdEventsTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/events/click?app_id=0&campaign_id=10&user_id=" + UUID.randomUUID()))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get(ok + "&tracker_name=unknown")).andExpect(status().isBadRequest());
+        mvc.perform(get(ok + "&tracker=unknown")).andExpect(status().isBadRequest());
 
-        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].click_count").value(1));
+        mvc.perform(get("/reports/campaigns/10")).andExpect(jsonPath("$[0].clicks").value(1));
     }
 
     private void runDailyJob() {

@@ -24,7 +24,7 @@ class EventController {
             @RequestParam("campaign_id") @Positive int campaignId,
             @RequestParam("user_id") UUID userId,
             @RequestParam(name = "event_id", required = false) UUID eventId,
-            @RequestParam(name = "tracker_name", required = false) String tracker) {
+            @RequestParam(required = false) String tracker) {
         return collect(new AdEvent(EventType.IMPRESSION, appId, campaignId, userId, eventId, tracker));
     }
 
@@ -34,7 +34,7 @@ class EventController {
             @RequestParam("campaign_id") @Positive int campaignId,
             @RequestParam("user_id") UUID userId,
             @RequestParam(name = "event_id", required = false) UUID eventId,
-            @RequestParam(name = "tracker_name", required = false) String tracker) {
+            @RequestParam(required = false) String tracker) {
         return collect(new AdEvent(EventType.CLICK, appId, campaignId, userId, eventId, tracker));
     }
 

@@ -29,7 +29,7 @@ public class EventService {
         }
         var tracker = properties.trackers().get(event.tracker());
         if (tracker == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown tracker_name");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown tracker");
         }
         if (!tracker.events().contains(event.type())) {
             return null;

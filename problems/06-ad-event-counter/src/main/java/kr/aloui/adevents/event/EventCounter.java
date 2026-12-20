@@ -72,7 +72,7 @@ public class EventCounter {
     public Collection<HourlyCount> campaignCounts(int campaignId, LocalDate date) {
         var byHour = new TreeMap<Integer, HourlyCount>();
         countsByApp(campaignId, date).values().forEach(
-                counts -> counts.forEach(c -> byHour.merge(c.dataAt().getHour(), c, HourlyCount::plus)));
+                counts -> counts.forEach(c -> byHour.merge(c.hourAt().getHour(), c, HourlyCount::plus)));
         return byHour.values();
     }
 

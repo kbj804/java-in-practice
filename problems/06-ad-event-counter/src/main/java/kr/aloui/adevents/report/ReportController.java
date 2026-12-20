@@ -15,15 +15,15 @@ class ReportController {
 
     record CampaignReport(
             @JsonProperty("campaign_id") int campaignId,
-            @JsonProperty("data_at") OffsetDateTime dataAt,
-            @JsonProperty("impression_count") long impressionCount,
-            @JsonProperty("click_count") long clickCount) {}
+            @JsonProperty("hour_at") OffsetDateTime hourAt,
+            @JsonProperty("impressions") long impressions,
+            @JsonProperty("clicks") long clicks) {}
 
     record AppReport(
             @JsonProperty("app_id") int appId,
-            @JsonProperty("data_at") OffsetDateTime dataAt,
-            @JsonProperty("impression_count") long impressionCount,
-            @JsonProperty("click_count") long clickCount) {}
+            @JsonProperty("hour_at") OffsetDateTime hourAt,
+            @JsonProperty("impressions") long impressions,
+            @JsonProperty("clicks") long clicks) {}
 
     private final ReportService service;
     private final Clock clock;
@@ -36,18 +36,18 @@ class ReportController {
     @GetMapping("/reports/campaigns/{campaignId}")
     List<CampaignReport> campaign(@PathVariable @Positive int campaignId) {
         return service.campaign(campaignId).stream()
-                .map(c -> new CampaignReport(campaignId, dataAt(c), c.impressions(), c.clicks()))
+                .map(c -> new CampaignReport(campaignId, hourAt(c), c.impressions(), c.clicks()))
                 .toList();
     }
 
     @GetMapping("/reports/apps/{appId}")
     List<AppReport> app(@PathVariable @Positive int appId) {
         return service.app(appId).stream()
-                .map(c -> new AppReport(appId, dataAt(c), c.impressions(), c.clicks()))
+                .map(c -> new AppReport(appId, hourAt(c), c.impressions(), c.clicks()))
                 .toList();
     }
 
-    private OffsetDateTime dataAt(HourlyCount count) {
-        return count.dataAt().atZone(clock.getZone()).toOffsetDateTime();
+    private OffsetDateTime hourAt(HourlyCount count) {
+        return count.hourAt().atZone(clock.getZone()).toOffsetDateTime();
     }
 }

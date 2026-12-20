@@ -28,13 +28,13 @@ class StatisticsRepository {
      */
     void upsert(List<Row> rows) {
         jdbcTemplate.batchUpdate("""
-                INSERT INTO campaign_statistics_hourly (campaign_id, app_id, data_at, impression_count, click_count)
+                INSERT INTO hourly_ad_stats (campaign_id, app_id, hour_at, impressions, clicks)
                 VALUES (?, ?, ?, ?, ?) AS new
                 ON DUPLICATE KEY UPDATE
-                    impression_count = GREATEST(campaign_statistics_hourly.impression_count, new.impression_count),
-                    click_count = GREATEST(campaign_statistics_hourly.click_count, new.click_count)
+                    impressions = GREATEST(hourly_ad_stats.impressions, new.impressions),
+                    clicks = GREATEST(hourly_ad_stats.clicks, new.clicks)
                 """, rows.stream().map(row -> new Object[] {
-            row.campaignId(), row.appId(), row.count().dataAt(), row.count().impressions(), row.count().clicks()
+            row.campaignId(), row.appId(), row.count().hourAt(), row.count().impressions(), row.count().clicks()
         }).toList());
     }
 
@@ -49,16 +49,16 @@ class StatisticsRepository {
     /** column 에는 위 두 메서드의 상수만 들어온다. */
     private List<HourlyCount> countsBefore(String column, int id, LocalDate date) {
         return jdbc.sql("""
-                SELECT data_at, SUM(impression_count) AS impressions, SUM(click_count) AS clicks
-                FROM campaign_statistics_hourly
-                WHERE %s = :id AND data_at < :before
-                GROUP BY data_at
-                ORDER BY data_at
+                SELECT hour_at, SUM(impressions) AS impressions, SUM(clicks) AS clicks
+                FROM hourly_ad_stats
+                WHERE %s = :id AND hour_at < :before
+                GROUP BY hour_at
+                ORDER BY hour_at
                 """.formatted(column))
                 .param("id", id)
                 .param("before", date.atStartOfDay())
                 .query((rs, n) -> new HourlyCount(
-                        rs.getObject("data_at", LocalDateTime.class), rs.getLong("impressions"), rs.getLong("clicks")))
+                        rs.getObject("hour_at", LocalDateTime.class), rs.getLong("impressions"), rs.getLong("clicks")))
                 .list();
     }
 }
