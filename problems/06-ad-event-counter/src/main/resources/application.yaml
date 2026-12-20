@@ -1,0 +1,33 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      timeout: 1s
+      connect-timeout: 1s
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/adevents}
+    username: ${DB_USERNAME:app}
+    password: ${DB_PASSWORD:app}
+
+ad-events:
+  # 클라이언트가 재시도하는 기간보다 길어야 한다
+  dedup-ttl: 10m
+  outbox:
+    enabled: true
+    # 전송이 막혔을 때 Redis 메모리를 얼마까지 내줄지 정하는 값
+    max-length: 5000000
+    batch-size: 100
+    # 전송 제한 시간보다 충분히 길어야 다른 서버가 처리 중인 이벤트를 가로채지 않는다
+    retry-after: 30s
+    max-attempts: 10
+  # 측정 서비스마다 받을 수 있는 이벤트가 다르다
+  trackers:
+    alpha:
+      url: ${TRACKER_ALPHA_URL:http://localhost:9000/alpha}
+      events: [impression, click]
+    beta:
+      url: ${TRACKER_BETA_URL:http://localhost:9000/beta}
+      events: [click]
