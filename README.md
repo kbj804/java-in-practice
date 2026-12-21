@@ -41,3 +41,4 @@ Python(FastAPI)으로 백엔드를 해 온 개발자가 Java를 공부하면서 
 | 결제·정합성 | [03. 포인트가 빠졌는데 주문은 실패: 결과를 모르는 호출을 "불명" 상태로 남기고 나중에 확정하기](problems/03-point-loss-indeterminate/README.md) |
 | 인증·보안 | [04. JWT 서명 키를 로그아웃 없이 바꾸기: `kid` 로 두 키를 함께 받고, 받아 주는 기간은 서버 쪽 상태로 정한다](problems/04-jwt-key-rotation-without-logout/README.md) |
 | 인증·보안 | [05. 서명 키 사본을 없애고, 키 교체를 혼자 끝내기: 발급 API 와 JWKS 기준 검증](problems/05-token-issuer-and-jwks-verifier/README.md) |
+| 집계·멱등성 | [06. 광고 이벤트 집계: 중복 확인, 집계, outbox 기록을 Lua 하나로 묶기](problems/06-ad-event-counter/README.md) |
