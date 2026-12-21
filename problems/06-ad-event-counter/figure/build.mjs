@@ -57,7 +57,7 @@ ${body}
   const W = 860, H = 470, RX = 210, RW = 270, KX = RX + 14, KW = RW - 28, CX = 560, CW = 280;
   const ky = [92, 136, 180, 224, 288];
   svg("1-flow.svg", W, H,
-    "수집 API는 Lua 스크립트를 한 번 실행해 Redis에 중복 확인 키, 광고별·지면별 시간 합계, 광고 목록, outbox를 함께 기록하고 바로 응답한다. OutboxRelay가 outbox를 꺼내 외부 파트너로 보내고, 일 배치가 지난 날짜를 MySQL로 옮긴다. 리포트는 그제까지 MySQL, 어제와 오늘은 Redis에서 읽는다.",
+    "수집 API는 Lua 스크립트를 한 번 실행해 Redis에 중복 확인 키, 광고별·지면별 시간 합계, 광고 목록, outbox를 함께 기록하고 바로 응답한다. OutboxRelay가 outbox를 꺼내 파트너로 보내고, 일 배치가 지난 날짜를 MySQL로 옮긴다. 리포트는 그제까지 MySQL, 어제와 오늘은 Redis에서 읽는다.",
     [
       title(20, 32, "요청 한 번에 Lua 한 번, 나머지는 요청 밖에서"),
       box(20, 64, 140, 46, ["클라이언트", "event_id 를 붙여 재시도"]),
@@ -82,7 +82,7 @@ ${body}
       box(CX, 236, CW, 50, ["OutboxRelay (200ms 마다)", "가상 스레드로 동시에 전송"], "new"),
       arrow([[RX + RW, ky[4] + 17], [520, ky[4] + 17], [520, 261], [CX, 261]]),
       arrow([[CX + CW / 2, 286], [CX + CW / 2, 318]]),
-      box(CX, 318, CW, 44, ["외부 파트너", "eventId 로 중복을 거른다"]),
+      box(CX, 318, CW, 44, ["파트너", "eventId 로 중복을 거른다"]),
       text(CX, 380, "실패하면 지우지 않고 30초 뒤 다시 보낸다.", "al"),
       text(CX, 396, "10번 실패하면 outbox:dead 로 옮긴다.", "al"),
       // 리포트
